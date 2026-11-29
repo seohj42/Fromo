@@ -402,8 +402,8 @@ body {
 
 .tab-btn svg,
 .tab-btn img {
-  width: 20px;
-  height: 20px;
+  width: 28px;
+  height: 28px;
   object-fit: contain;
   transform: translateY(-3px);
 }
@@ -684,7 +684,7 @@ body {
 }
 
 .profile-name {
-  font-size: 19px;
+  font-size: 18px;
   font-weight: 700;
   color: var(--ink);
 }
@@ -3346,15 +3346,17 @@ body:has(#screen-complete.active) .mini-header {
 }
 
 .profile-name-field label {
+  padding-left: 2px;
   font-size: 13px;
   color: #646462;
 }
 
+/* 저장 버튼의 위 · 아래 · 오른쪽 여백을 6px로 같게, 안쪽 라운드 = 바깥 라운드 − 여백 */
 .profile-name-row {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 4px 4px 4px 16px;
+  padding: 6px 6px 6px 16px;
   border-radius: 14px;
   background: #fdfdfb;
   box-shadow: 0 2px 14px rgba(0, 0, 0, 0.05);
@@ -3369,7 +3371,7 @@ body:has(#screen-complete.active) .mini-header {
 .profile-name-row input {
   flex: 1;
   min-width: 0;
-  height: 44px;
+  height: 40px;
   border: none;
   outline: none;
   background: none;
@@ -3379,12 +3381,18 @@ body:has(#screen-complete.active) .mini-header {
   color: var(--ink);
 }
 
+.profile-name-row input::placeholder {
+  color: #969594;
+  font-weight: 400;
+  font-size: 15px;
+}
+
 .profile-name-save {
   flex-shrink: 0;
   height: 40px;
   padding: 0 16px;
   border: none;
-  border-radius: 10px;
+  border-radius: 6.5px;
   background: #191919;
   color: #faf9f6;
   font-family: inherit;
@@ -3398,11 +3406,6 @@ body:has(#screen-complete.active) .mini-header {
   background: #e1e0dd;
   color: #969594;
   cursor: default;
-}
-
-.profile-name-help {
-  font-size: 12px;
-  color: #969594;
 }
 
 .profile-switch-account {
@@ -3536,4 +3539,31 @@ body:has(#screen-account-select.active) {
   .phone-scroll {
     padding-top: calc(48px + env(safe-area-inset-top, 0px));
   }
+}
+
+/* 모바일 하단 탭바를 4px 아래로 */
+@media (max-width: 899px) {
+  .tab-bar {
+    bottom: -4px;
+  }
+}
+
+/* 휴대폰 노치 · 상태 표시줄 아래로 상단 바를 내려서 로고가 잘리지 않게 */
+.mini-header {
+  height: calc(64px + env(safe-area-inset-top, 0px));
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+@media (max-width: 899px) {
+  .mini-header {
+    height: calc(52px + env(safe-area-inset-top, 0px));
+  }
+}
+
+.demo-dock {
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+}
+
+.mini-header .brand-logo svg {
+  overflow: visible;
 }

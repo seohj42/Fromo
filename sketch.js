@@ -597,6 +597,19 @@ function ensureMyProfile() {
   return shared.profiles[k];
 }
 
+// 닉네임 칸을 누르면 비워서 안내 문구(회색)가 보이게, 아무것도 안 쓰고 나가면 원래 이름으로
+function onProfileNameFocus() {
+  const inp = document.getElementById("profile-name-input");
+  if (inp.value === MEMBERS[myId].name) inp.value = "";
+  onProfileNameInput();
+}
+
+function onProfileNameBlur() {
+  const inp = document.getElementById("profile-name-input");
+  if (!inp.value.trim()) inp.value = MEMBERS[myId].name;
+  onProfileNameInput();
+}
+
 function onProfileNameInput() {
   const inp = document.getElementById("profile-name-input");
   const btn = document.getElementById("profile-name-save");
@@ -614,10 +627,10 @@ function saveProfileName() {
   else MEMBERS[myId].name = v;
   inp.blur();
   refreshProfiles(true);
-  const help = document.getElementById("profile-name-help");
-  if (help) {
-    help.innerText = "저장했어요";
-    setTimeout(() => (help.innerText = "친구들에게 보이는 이름이에요 (최대 8자)"), 1600);
+  const btn = document.getElementById("profile-name-save");
+  if (btn) {
+    btn.innerText = "저장됨";
+    setTimeout(() => (btn.innerText = "저장"), 1400);
   }
 }
 

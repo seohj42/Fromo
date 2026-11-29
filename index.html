@@ -372,10 +372,9 @@
               <div class="profile-name-field">
                 <label for="profile-name-input">닉네임</label>
                 <div class="profile-name-row">
-                  <input type="text" id="profile-name-input" maxlength="8" autocomplete="off" oninput="onProfileNameInput()" onkeydown="if (event.key === 'Enter') saveProfileName()" />
+                  <input type="text" id="profile-name-input" maxlength="8" autocomplete="off" placeholder="친구들에게 보이는 이름이에요 (최대 8자)" onfocus="onProfileNameFocus()" onblur="onProfileNameBlur()" oninput="onProfileNameInput()" onkeydown="if (event.key === 'Enter') saveProfileName()" />
                   <button type="button" class="profile-name-save" id="profile-name-save" onclick="saveProfileName()" disabled>저장</button>
                 </div>
-                <p class="profile-name-help" id="profile-name-help">친구들에게 보이는 이름이에요 (최대 8자)</p>
               </div>
             </div>
 
