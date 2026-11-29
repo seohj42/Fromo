@@ -402,9 +402,10 @@ body {
 
 .tab-btn svg,
 .tab-btn img {
-  width: 44px;
-  height: 44px;
+  width: 36px;
+  height: 36px;
   object-fit: contain;
+  transform: translateY(-3px);
 }
 
 .tab-btn.active {
@@ -777,18 +778,44 @@ body {
 /* ==========================================
    원영 전용 영단어장
    ========================================== */
+/* 단어 · 뜻 · 추가: 넓은 화면은 한 줄, 좁은 화면은 두 줄 */
 .vocab-add-row {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
   gap: 8px;
 }
 
 .vocab-add-row input {
-  flex: 1;
+  min-width: 0;
   padding: 12px 14px;
-  border: 1.5px solid #d1d5db;
+  border: 1.5px solid #e1e0dd;
   border-radius: 12px;
-  font-size: 14px;
+  background: #fff;
+  font-family: inherit;
+  font-size: 15px;
+  color: var(--ink);
   outline: none;
+}
+
+.vocab-add-row input:focus {
+  border-color: var(--ink);
+}
+
+.vocab-add-btn {
+  padding: 12px 22px;
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+@media (max-width: 599px) {
+  .vocab-add-row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .vocab-add-btn {
+    grid-column: 1 / -1;
+  }
 }
 
 .vocab-list-wrap {
@@ -853,7 +880,7 @@ body {
    순공 캘린더
    ========================================== */
 .cal-title {
-  font-size: 30px;
+  font-size: 38px;
   font-weight: 800;
   letter-spacing: -0.02em;
   color: var(--ink);
@@ -2889,13 +2916,17 @@ body:has(#screen-setup.active) .brand-logo {
     border-radius: 14px;
   }
 
-  #screen-calendar .phone-scroll {
-    padding-right: max(40px, calc((100% - 104px - 720px) / 2));
-    padding-left: calc(104px + max(40px, calc((100% - 104px - 720px) / 2)));
+  /* 홈 외 화면: 홈과 같은 왼쪽 시작선에서 720px 폭의 한 단으로 */
+  #screen-calendar .phone-scroll > *,
+  #screen-profile .phone-scroll > *,
+  #screen-setup .phone-scroll > *,
+  #screen-vocab .phone-scroll > * {
+    width: 100%;
+    max-width: 720px;
   }
 
   .cal-title {
-    font-size: 36px;
+    font-size: 44px;
   }
 
   .cal-month-label {
@@ -3441,4 +3472,50 @@ body:has(#screen-complete.active) .mini-header {
 
 .btn-skip-wait[hidden] {
   display: none;
+}
+
+/* 제목 앞 뒤로가기 (영단어장) */
+.title-with-back {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: -8px;
+}
+
+/* 타이머 설정: 제목과 첫 세션 사이 간격 */
+#screen-setup .cal-title {
+  margin-bottom: 22px;
+}
+
+#screen-setup .session-vertical-list {
+  padding-top: 0;
+}
+
+.vocab-list-wrap {
+  max-height: none;
+}
+
+/* 계정 선택 화면: 휴대폰 맨 위(노치 · 상태 표시줄 아래)까지 빨간 배경으로 채움 */
+html {
+  background: #faf9f6;
+}
+
+html:has(#screen-account-select.active),
+body:has(#screen-account-select.active) {
+  background: #ff4d4d;
+}
+
+/* viewport-fit=cover 로 화면 끝까지 그리므로, 내용은 노치 아래부터 */
+.phone-scroll {
+  padding-top: calc(38px + env(safe-area-inset-top, 0px));
+}
+
+.account-frame {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+@media (min-width: 900px) {
+  .phone-scroll {
+    padding-top: calc(48px + env(safe-area-inset-top, 0px));
+  }
 }

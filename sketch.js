@@ -360,6 +360,8 @@ function setup() {
     if (state === "SETUP") updateEndTime();
     refreshCalendarColors(false);
     refreshProfiles(false);
+    // 검문·관문이 아닐 때 카메라가 남아 있으면 끔
+    if (camMode === "OFF" && video) stopCam();
   });
 
   if (typeof ml5 !== "undefined") {
@@ -780,15 +782,22 @@ function startCam(mode, promptText) {
       );
       return;
     }
-    video = createCapture(
+    const cap = createCapture(
       {
         video: { facingMode: "user", width: { ideal: 320 }, height: { ideal: 240 } },
         audio: false,
       },
-      () => {
-        video.elt.play().catch(() => {});
+      (stream) => {
+        // 카메라가 켜지기 전에 이미 꺼진(검문이 끝난) 경우: 늦게 들어온 카메라를 바로 끔
+        if (video !== cap) {
+          (stream || cap.elt.srcObject)?.getTracks?.().forEach((t) => t.stop());
+          cap.remove();
+          return;
+        }
+        cap.elt.play().catch(() => {});
       },
     );
+    video = cap;
     // iOS Safari: 인라인 재생 + 음소거가 있어야 자동 재생되고 프레임이 들어옴
     video.elt.setAttribute("playsinline", "");
     video.elt.setAttribute("autoplay", "");
@@ -800,6 +809,7 @@ function startCam(mode, promptText) {
     video.parent("p5-holder");
     video.addClass("cam-source-video");
     video.elt.onloadeddata = () => {
+      if (video !== cap) return;
       fitCamToVideo();
       video.elt.play().catch(() => {});
       attachDetectors();
@@ -864,8 +874,9 @@ function stopCam() {
   clearInterval(bgVisionTimer);
   if (bodyPose && bodyPose.detectStop) bodyPose.detectStop();
   if (handPose && handPose.detectStop) handPose.detectStop();
-  if (video?.elt?.srcObject) {
-    video.elt.srcObject.getTracks().forEach((t) => t.stop());
+  // 카메라가 아직 켜지는 중이어도 영상 요소를 지움 (켜지면 위의 콜백에서 바로 끔)
+  if (video) {
+    video.elt?.srcObject?.getTracks?.().forEach((t) => t.stop());
     video.remove();
     video = null;
   }
@@ -2261,7 +2272,6 @@ function startWork() {
   pauseBox.style.display = "none";
   pauseBox.dataset.partnerPaused = "false";
   document.getElementById("btn-pause-toggle").style.display = "flex";
-  document.getElementById("live-check-result-banner").style.display = "none";
 
   activeWorkSec = currentSession === totalSessions ? LAST_WORK_SEC : WORK_SEC;
   timeLeft = activeWorkSec;
@@ -2578,23 +2588,6 @@ function finishCheck() {
   stopCam();
   // 10초 안에 안 돌아와서 이미 실패로 기록했다면 다시 세지 않음
   if (!checkMissRecorded) recordCheckResult(true);
-  const passedNow = !checkMissRecorded;
-
-  if (partnerId !== null) {
-    const partner = MEMBERS[partnerId];
-    const banner = document.getElementById("live-check-result-banner");
-    setTimeout(() => {
-      const guest = Array.isArray(guests)
-        ? guests.find((g) => g.memberId === partnerId)
-        : null;
-      const partnerOk =
-        typeof guest?.lastCheckPassed === "boolean"
-          ? guest.lastCheckPassed
-          : true;
-      banner.innerText = `검문 결과 — 나: ${passedNow ? "성공" : "실패"} · ${partner.name}: ${partnerOk ? "성공" : "실패"}`;
-      banner.style.display = "block";
-    }, 500);
-  }
 }
 
 // ==========================================
@@ -3251,6 +3244,9 @@ function switchScreen(id) {
 
   const header = document.getElementById("app-header");
   const dock = document.getElementById("demo-dock");
+  // 휴대폰 상단(상태 표시줄 · 주소창) 색을 화면 배경과 맞춤
+  const themeMeta = document.getElementById("theme-color-meta");
+  if (themeMeta) themeMeta.setAttribute("content", id === "screen-account-select" ? "#ff4d4d" : "#faf9f6");
   const collab = document.getElementById("live-setup-collab-layer");
 
   if (collab) {
@@ -3265,7 +3261,9 @@ function switchScreen(id) {
     id === "screen-start" ||
     id === "screen-account-select" ||
     id === "screen-calendar" ||
-    id === "screen-profile"
+    id === "screen-profile" ||
+    id === "screen-setup" ||
+    id === "screen-vocab"
   ) {
     header.style.display = "none";
     if (dock) dock.style.display = "none";

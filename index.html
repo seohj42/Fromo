@@ -6,7 +6,12 @@
       href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css"
     />
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <!-- 휴대폰 맨 위(상태 표시줄 · 주소창) 색: 화면마다 바꿈 -->
+    <meta name="theme-color" content="#ff4d4d" id="theme-color-meta" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="robots" content="noindex" />
     <title>FROMO</title>
     <link
@@ -243,45 +248,33 @@
       </section>
 
       <!-- [SCREEN 1.2] 영단어장 -->
-      <section id="screen-vocab" class="screen">
-        <div class="clean-container">
-          <div
-            style="
-              display: flex;
-              justify-content: space-between;
-              align-items: center;
-            "
-          >
-            <h2 class="screen-title">영단어장</h2>
-            <button
-              type="button"
-              class="btn-sub"
-              style="padding: 10px 18px; font-size: 14px"
-              onclick="goHome()"
-            >
-              ← 돌아가기
-            </button>
+      <section id="screen-vocab" class="screen mobile-screen">
+        <div class="phone-frame">
+          <div class="phone-scroll vocab-scroll">
+            <div class="title-with-back">
+              <button type="button" class="btn-back" aria-label="뒤로가기" onclick="goHome()">
+                <svg width="9" height="15" viewBox="0 0 9 15" fill="none" xmlns="http://www.w3.org/2000/svg">
+                  <path d="M7.5 1.5L1.5 7.5L7.5 13.5" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" stroke="#323231" />
+                </svg>
+              </button>
+              <h2 class="cal-title">영단어장</h2>
+            </div>
+
+            <div class="vocab-add-row">
+              <input type="text" id="vocab-word-input" placeholder="영단어" />
+              <input
+                type="text"
+                id="vocab-meaning-input"
+                placeholder="뜻"
+                onkeydown="if (event.key === 'Enter') addVocab();"
+              />
+              <button type="button" class="btn-main vocab-add-btn" onclick="addVocab()">추가</button>
+            </div>
+
+            <div class="vocab-list-wrap" id="vocab-list"></div>
           </div>
 
-          <div class="vocab-add-row">
-            <input type="text" id="vocab-word-input" placeholder="영단어" />
-            <input
-              type="text"
-              id="vocab-meaning-input"
-              placeholder="뜻"
-              onkeydown="if (event.key === 'Enter') addVocab();"
-            />
-            <button
-              type="button"
-              class="btn-main"
-              style="padding: 12px 20px; font-size: 14px; white-space: nowrap"
-              onclick="addVocab()"
-            >
-              추가
-            </button>
-          </div>
-
-          <div class="vocab-list-wrap" id="vocab-list"></div>
+          <nav class="tab-bar" data-active="home"></nav>
         </div>
       </section>
 
@@ -394,35 +387,10 @@
       </section>
 
       <!-- [STEP 1] 타이머 설정 -->
-      <section id="screen-setup" class="screen" onclick="onCollabBgClick(event)">
-        <div class="clean-container" onclick="event.stopPropagation()">
-          <div class="setup-header-row">
-            <div class="setup-title-group">
-              <button
-                type="button"
-                class="btn-back"
-                aria-label="뒤로가기"
-                onclick="goHome()"
-              >
-                <svg
-                  width="9"
-                  height="15"
-                  viewBox="0 0 9 15"
-                  fill="none"
-                  xmlns="http://www.w3.org/2000/svg"
-                >
-                  <path
-                    d="M7.5 1.5L1.5 7.5L7.5 13.5"
-                    stroke-width="3"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    stroke="#323231"
-                  />
-                </svg>
-              </button>
-              <h2 class="screen-title">타이머 설정</h2>
-            </div>
-          </div>
+      <section id="screen-setup" class="screen mobile-screen" onclick="onCollabBgClick(event)">
+        <div class="phone-frame">
+          <div class="phone-scroll setup-scroll">
+            <h2 class="cal-title">타이머 설정</h2>
 
           <div id="session-nodes-list" class="session-vertical-list"></div>
 
@@ -476,6 +444,9 @@
           >
             시작하기
           </button>
+          </div>
+
+          <nav class="tab-bar" data-active="study"></nav>
         </div>
       </section>
 
@@ -488,12 +459,6 @@
           </div>
 
           <div class="timer-display" id="work-timer">25:00</div>
-
-          <div
-            id="live-check-result-banner"
-            class="live-check-banner"
-            style="display: none"
-          ></div>
 
           <div class="study-room-stage" id="study-room-stage"></div>
 
