@@ -554,6 +554,8 @@ function drawKeypoints(kps) {
 
 function startCam(mode, promptText) {
   camMode = mode;
+  camReadyFired = false;
+  camReadyHandler = null;
   document.getElementById("cam-prompt").innerText = promptText;
   document.getElementById("webcam-box").classList.add("visible");
 
@@ -577,11 +579,13 @@ function startCam(mode, promptText) {
         handPose = ml5.handPose({ maxHands: 2 }, () =>
           handPose.detectStart(video.elt, (res) => {
             hands = res;
+            notifyCamReady();
           }),
         );
       } else if (handPose) {
         handPose.detectStart(video.elt, (res) => {
           hands = res;
+          notifyCamReady();
         });
       }
     } else {
@@ -589,11 +593,13 @@ function startCam(mode, promptText) {
         bodyPose = ml5.bodyPose("MoveNet", () =>
           bodyPose.detectStart(video.elt, (res) => {
             poses = res;
+            notifyCamReady();
           }),
         );
       } else if (bodyPose) {
         bodyPose.detectStart(video.elt, (res) => {
           poses = res;
+          notifyCamReady();
         });
       }
     }
@@ -640,12 +646,11 @@ function startCam(mode, promptText) {
     video.elt.setAttribute("autoplay", "");
     video.elt.muted = true;
     video.size(320, 240);
-    // display:none 대신 화면 밖으로 숨김 (iOS 는 display:none 영상의 프레임을 멈추기도 함)
-    video.style("position", "fixed");
-    video.style("left", "-9999px");
-    video.style("top", "0");
-    video.style("opacity", "0");
-    video.style("pointer-events", "none");
+    // 원본 영상은 캔버스 뒤(카메라 칸 안)에 투명하게 둠
+    // - display:none 이면 iOS 가 프레임을 멈추고
+    // - 화면 밖에 두면 Android Chrome 이 "안 보이는 음소거 영상"으로 보고 일시정지해서 인식이 멈춤
+    video.parent("p5-holder");
+    video.addClass("cam-source-video");
     video.elt.onloadeddata = () => {
       fitCamToVideo();
       video.elt.play().catch(() => {});
@@ -673,6 +678,23 @@ function fitCamToVideo() {
     box.style.setProperty("--cam-w", `${Math.round(w * 0.75)}px`);
     box.style.setProperty("--cam-h", `${Math.round(h * 0.75)}px`);
   }
+}
+
+// 카메라 + 인식 모델이 실제로 결과를 내기 시작한 시점 알림 (startCam 마다 한 번)
+let camReadyHandler = null;
+let camReadyFired = false;
+
+function onCamReady(fn) {
+  if (camReadyFired) fn();
+  else camReadyHandler = fn;
+}
+
+function notifyCamReady() {
+  if (camReadyFired) return;
+  camReadyFired = true;
+  const fn = camReadyHandler;
+  camReadyHandler = null;
+  if (fn) fn();
 }
 
 function showCamError(msg) {
@@ -2173,7 +2195,13 @@ function startCheck(fromPartner = false) {
 
   startCam("RANDOM_CHECK", `불시 검문 (${checksDone + 1}/3)`);
   clearTimeout(camTimer);
-  camTimer = setTimeout(finishCheck, 4000);
+  // 휴대폰은 카메라가 켜지고 인식 모델이 돌기까지 몇 초 걸림
+  // → 첫 인식 결과가 나온 순간부터 4초를 셈 (그래도 안 켜지면 15초 뒤 종료)
+  camTimer = setTimeout(finishCheck, 15000);
+  onCamReady(() => {
+    clearTimeout(camTimer);
+    camTimer = setTimeout(finishCheck, 4000);
+  });
 }
 
 function triggerCheckNow() {

@@ -2449,7 +2449,22 @@ body:has(#screen-setup.active) .brand-logo {
   border-color: #10b981;
 }
 
+#p5-holder {
+  position: relative;
+}
+
+/* 인식에 쓰는 원본 영상: 캔버스 뒤에 투명하게 (화면 안에 있어야 휴대폰이 멈추지 않음) */
+#p5-holder .cam-source-video {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+  z-index: 0;
+}
+
 #p5-holder canvas {
+  position: relative;
+  z-index: 1;
   width: var(--cam-w, 240px) !important;
   height: var(--cam-h, 180px) !important;
   object-fit: cover;
@@ -2458,6 +2473,7 @@ body:has(#screen-setup.active) .brand-logo {
 
 .cam-tile-label {
   position: absolute;
+  z-index: 2;
   top: 8px;
   left: 8px;
   background: rgba(17, 24, 39, 0.78);
