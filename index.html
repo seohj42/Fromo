@@ -1,0 +1,1203 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <link
+      rel="stylesheet"
+      href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css"
+    />
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex" />
+    <title>FROMO</title>
+    <link
+      rel="stylesheet"
+      href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css"
+    />
+    <link rel="stylesheet" href="style.css" />
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.0/p5.min.js"></script>
+    <script src="https://unpkg.com/ml5@1/dist/ml5.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/p5.party@latest/dist/p5.party.js"></script>
+  </head>
+  <body>
+    <!-- [SPLASH] -->
+    <div id="splash-screen" class="splash-overlay">
+      <svg
+        class="splash-logo-svg"
+        xmlns="http://www.w3.org/2000/svg"
+        width="240"
+        height="52"
+        fill="none"
+        viewBox="0 0 1065 231"
+      >
+        <path
+          fill="#ff4d4d"
+          d="M29.12 226.56q-14.4 0-20.48-4.16-6.08-4.48-7.36-11.2A78.6 78.6 0 0 1 0 197.12V31.68Q0 15.04 6.4 8.96q6.72-6.4 23.68-6.4H147.2q7.36 0 13.76 1.28 6.72 1.28 10.88 7.36T176 32q0 14.4-4.48 20.48-4.16 6.08-10.88 7.36t-14.08 1.28h-88V89.6h58.88q7.36 0 13.12 1.28 6.08.96 9.28 6.4 3.52 5.12 3.52 17.92 0 12.16-3.52 17.28t-9.6 6.08q-5.76.96-13.12.96H58.56v57.92q0 7.04-1.28 13.76t-7.36 11.2q-6.08 4.16-20.8 4.16m188.89-.32q-14.4 0-20.48-4.16-6.08-4.48-7.36-11.2a78.6 78.6 0 0 1-1.28-14.08V31.68q0-7.04 1.28-13.76t7.36-10.88q6.08-4.48 20.8-4.48h64.32q12.16 0 26.24 5.12 14.08 4.8 26.56 15.04t20.48 25.6 8 36.48q0 14.72-4.48 27.52-4.16 12.8-12.8 23.36-8.32 10.24-20.48 18.24-11.84 7.68-27.2 12.16h-51.52v31.04q0 7.04-1.28 13.76t-7.36 11.2q-6.08 4.16-20.8 4.16m134.08-7.68q-14.4 10.88-22.72 8.64-8.32-1.92-17.92-14.72l-58.88-80 66.56-8.32 39.68 53.44q6.4 9.28 8 15.68 1.92 6.4-1.6 12.16t-13.12 13.12M247.45 107.84h35.2q2.88 0 6.72-.96a26 26 0 0 0 7.68-3.84q3.52-2.88 5.76-7.36 2.56-4.48 2.56-11.2t-3.2-11.84q-3.2-5.44-8.64-8.32-5.12-3.2-11.52-3.2h-34.56zm230.64 122.24q-23.36 0-43.84-8.64-20.16-8.96-35.52-24.64t-24.32-36.16q-8.64-20.8-8.64-44.16 0-24.32 8.32-45.44 8.64-21.12 23.68-37.12t34.88-24.96Q452.81 0 475.53 0q23.36 0 43.52 8.96 20.48 8.64 35.84 24.32t24 36.8q8.64 20.8 8.64 45.12 0 23.68-8.64 44.48-8.32 20.8-23.68 36.8-15.04 15.68-34.88 24.64-19.52 8.96-42.24 8.96m-1.6-58.56q10.88 0 20.48-4.16 9.6-4.48 16.64-11.84 7.36-7.68 11.2-17.92 4.16-10.56 4.16-22.4t-4.16-22.08-11.52-17.92q-7.04-8-16.64-12.16-9.28-4.48-19.84-4.48-10.88 0-20.48 4.48-9.28 4.16-16.64 12.16-7.04 7.68-11.2 17.92t-4.16 22.08q0 11.52 4.16 21.76t11.2 18.24q7.36 7.68 16.64 12.16 9.6 4.16 20.16 4.16m146.785 54.72q-14.08 0-20.16-4.16t-7.36-10.88-1.28-14.4V31.68q0-7.04 1.28-13.44 1.28-6.72 7.36-10.88 6.08-4.48 20.8-4.48 9.92 0 14.4 1.28 4.8 1.28 6.72 3.2 2.24 1.92 4.48 4.48l66.24 85.12h-1.92l65.92-84.8q3.2-3.52 5.76-5.44 2.88-1.92 7.36-2.88 4.8-.96 13.44-.96 14.4 0 20.48 4.48 6.08 4.16 7.36 10.88t1.28 14.08v165.12q0 7.04-1.28 13.76t-7.36 10.88-20.8 4.16q-14.4 0-20.48-4.16-6.08-4.48-7.36-11.2a78.6 78.6 0 0 1-1.28-14.08v-90.88l-37.44 50.88-3.84 4.8q-2.56 3.2-7.36 5.76t-13.44 2.56-13.76-2.56q-4.8-2.56-7.36-5.44-2.56-3.2-3.84-5.12l-37.12-50.56v91.2q0 7.04-1.28 13.76t-7.36 10.88-20.8 4.16m331.39 3.84q-23.36 0-43.84-8.64-20.16-8.96-35.52-24.64t-24.32-36.16q-8.64-20.8-8.64-44.16 0-24.32 8.32-45.44 8.64-21.12 23.68-37.12t34.88-24.96Q929.385 0 952.105 0q23.36 0 43.52 8.96c13.655 5.76 25.605 13.867 35.835 24.32q15.36 15.68 24 36.8c5.77 13.867 8.65 28.907 8.65 45.12 0 15.787-2.88 30.613-8.65 44.48q-8.31 20.8-23.67 36.8-15.046 15.68-34.885 24.64-19.52 8.96-42.24 8.96m-1.6-58.56q10.88 0 20.48-4.16 9.6-4.48 16.64-11.84 7.359-7.68 11.205-17.92c2.77-7.04 4.16-14.507 4.16-22.4s-1.39-15.253-4.16-22.08q-4.166-10.24-11.525-17.92-7.04-8-16.64-12.16-9.28-4.48-19.84-4.48-10.88 0-20.48 4.48-9.28 4.16-16.64 12.16-7.04 7.68-11.2 17.92t-4.16 22.08q0 11.52 4.16 21.76t11.2 18.24q7.36 7.68 16.64 12.16 9.6 4.16 20.16 4.16"
+        />
+      </svg>
+    </div>
+
+    <!-- [SCREEN 0] 계정 선택 -->
+    <section id="screen-account-select" class="screen active mobile-screen">
+      <div class="phone-frame account-frame">
+        <div class="account-center">
+          <svg
+            class="account-logo-svg"
+            xmlns="http://www.w3.org/2000/svg"
+            width="139"
+            height="30"
+            fill="none"
+            viewBox="0 0 1065 231"
+          >
+            <path
+              fill="#ffffff"
+              d="M29.12 226.56q-14.4 0-20.48-4.16-6.08-4.48-7.36-11.2A78.6 78.6 0 0 1 0 197.12V31.68Q0 15.04 6.4 8.96q6.72-6.4 23.68-6.4H147.2q7.36 0 13.76 1.28 6.72 1.28 10.88 7.36T176 32q0 14.4-4.48 20.48-4.16 6.08-10.88 7.36t-14.08 1.28h-88V89.6h58.88q7.36 0 13.12 1.28 6.08.96 9.28 6.4 3.52 5.12 3.52 17.92 0 12.16-3.52 17.28t-9.6 6.08q-5.76.96-13.12.96H58.56v57.92q0 7.04-1.28 13.76t-7.36 11.2q-6.08 4.16-20.8 4.16m188.89-.32q-14.4 0-20.48-4.16-6.08-4.48-7.36-11.2a78.6 78.6 0 0 1-1.28-14.08V31.68q0-7.04 1.28-13.76t7.36-10.88q6.08-4.48 20.8-4.48h64.32q12.16 0 26.24 5.12 14.08 4.8 26.56 15.04t20.48 25.6 8 36.48q0 14.72-4.48 27.52-4.16 12.8-12.8 23.36-8.32 10.24-20.48 18.24-11.84 7.68-27.2 12.16h-51.52v31.04q0 7.04-1.28 13.76t-7.36 11.2q-6.08 4.16-20.8 4.16m134.08-7.68q-14.4 10.88-22.72 8.64-8.32-1.92-17.92-14.72l-58.88-80 66.56-8.32 39.68 53.44q6.4 9.28 8 15.68 1.92 6.4-1.6 12.16t-13.12 13.12M247.45 107.84h35.2q2.88 0 6.72-.96a26 26 0 0 0 7.68-3.84q3.52-2.88 5.76-7.36 2.56-4.48 2.56-11.2t-3.2-11.84q-3.2-5.44-8.64-8.32-5.12-3.2-11.52-3.2h-34.56zm230.64 122.24q-23.36 0-43.84-8.64-20.16-8.96-35.52-24.64t-24.32-36.16q-8.64-20.8-8.64-44.16 0-24.32 8.32-45.44 8.64-21.12 23.68-37.12t34.88-24.96Q452.81 0 475.53 0q23.36 0 43.52 8.96 20.48 8.64 35.84 24.32t24 36.8q8.64 20.8 8.64 45.12 0 23.68-8.64 44.48-8.32 20.8-23.68 36.8-15.04 15.68-34.88 24.64-19.52 8.96-42.24 8.96m-1.6-58.56q10.88 0 20.48-4.16 9.6-4.48 16.64-11.84 7.36-7.68 11.2-17.92 4.16-10.56 4.16-22.4t-4.16-22.08-11.52-17.92q-7.04-8-16.64-12.16-9.28-4.48-19.84-4.48-10.88 0-20.48 4.48-9.28 4.16-16.64 12.16-7.04 7.68-11.2 17.92t-4.16 22.08q0 11.52 4.16 21.76t11.2 18.24q7.36 7.68 16.64 12.16 9.6 4.16 20.16 4.16m146.785 54.72q-14.08 0-20.16-4.16t-7.36-10.88-1.28-14.4V31.68q0-7.04 1.28-13.44 1.28-6.72 7.36-10.88 6.08-4.48 20.8-4.48 9.92 0 14.4 1.28 4.8 1.28 6.72 3.2 2.24 1.92 4.48 4.48l66.24 85.12h-1.92l65.92-84.8q3.2-3.52 5.76-5.44 2.88-1.92 7.36-2.88 4.8-.96 13.44-.96 14.4 0 20.48 4.48 6.08 4.16 7.36 10.88t1.28 14.08v165.12q0 7.04-1.28 13.76t-7.36 10.88-20.8 4.16q-14.4 0-20.48-4.16-6.08-4.48-7.36-11.2a78.6 78.6 0 0 1-1.28-14.08v-90.88l-37.44 50.88-3.84 4.8q-2.56 3.2-7.36 5.76t-13.44 2.56-13.76-2.56q-4.8-2.56-7.36-5.44-2.56-3.2-3.84-5.12l-37.12-50.56v91.2q0 7.04-1.28 13.76t-7.36 10.88-20.8 4.16m331.39 3.84q-23.36 0-43.84-8.64-20.16-8.96-35.52-24.64t-24.32-36.16q-8.64-20.8-8.64-44.16 0-24.32 8.32-45.44 8.64-21.12 23.68-37.12t34.88-24.96Q929.385 0 952.105 0q23.36 0 43.52 8.96c13.655 5.76 25.605 13.867 35.835 24.32q15.36 15.68 24 36.8c5.77 13.867 8.65 28.907 8.65 45.12 0 15.787-2.88 30.613-8.65 44.48q-8.31 20.8-23.67 36.8-15.046 15.68-34.885 24.64-19.52 8.96-42.24 8.96m-1.6-58.56q10.88 0 20.48-4.16 9.6-4.48 16.64-11.84 7.359-7.68 11.205-17.92c2.77-7.04 4.16-14.507 4.16-22.4s-1.39-15.253-4.16-22.08q-4.166-10.24-11.525-17.92-7.04-8-16.64-12.16-9.28-4.48-19.84-4.48-10.88 0-20.48 4.48-9.28 4.16-16.64 12.16-7.04 7.68-11.2 17.92t-4.16 22.08q0 11.52 4.16 21.76t11.2 18.24q7.36 7.68 16.64 12.16 9.6 4.16 20.16 4.16"
+            />
+          </svg>
+
+          <p class="account-select-guide">내 계정을 선택해주세요.</p>
+
+          <div class="account-cards-grid" id="account-cards-grid"></div>
+        </div>
+
+        <button
+          type="button"
+          id="btn-account-enter"
+          class="btn-account-enter"
+          disabled
+          onclick="enterSelectedAccount()"
+        >
+          이 계정으로 접속하기
+        </button>
+      </div>
+    </section>
+
+    <!-- 공통 미니 상단 헤더 -->
+    <header class="mini-header" id="app-header" style="display: none">
+      <div class="header-left-group">
+        <div class="brand-logo" onclick="goHome()">
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="112"
+            height="24"
+            fill="none"
+            viewBox="0 0 1065 231"
+          >
+            <path
+              fill="#ff4d4d"
+              d="M29.12 226.56q-14.4 0-20.48-4.16-6.08-4.48-7.36-11.2A78.6 78.6 0 0 1 0 197.12V31.68Q0 15.04 6.4 8.96q6.72-6.4 23.68-6.4H147.2q7.36 0 13.76 1.28 6.72 1.28 10.88 7.36T176 32q0 14.4-4.48 20.48-4.16 6.08-10.88 7.36t-14.08 1.28h-88V89.6h58.88q7.36 0 13.12 1.28 6.08.96 9.28 6.4 3.52 5.12 3.52 17.92 0 12.16-3.52 17.28t-9.6 6.08q-5.76.96-13.12.96H58.56v57.92q0 7.04-1.28 13.76t-7.36 11.2q-6.08 4.16-20.8 4.16m188.89-.32q-14.4 0-20.48-4.16-6.08-4.48-7.36-11.2a78.6 78.6 0 0 1-1.28-14.08V31.68q0-7.04 1.28-13.76t7.36-10.88q6.08-4.48 20.8-4.48h64.32q12.16 0 26.24 5.12 14.08 4.8 26.56 15.04t20.48 25.6 8 36.48q0 14.72-4.48 27.52-4.16 12.8-12.8 23.36-8.32 10.24-20.48 18.24-11.84 7.68-27.2 12.16h-51.52v31.04q0 7.04-1.28 13.76t-7.36 11.2q-6.08 4.16-20.8 4.16m134.08-7.68q-14.4 10.88-22.72 8.64-8.32-1.92-17.92-14.72l-58.88-80 66.56-8.32 39.68 53.44q6.4 9.28 8 15.68 1.92 6.4-1.6 12.16t-13.12 13.12M247.45 107.84h35.2q2.88 0 6.72-.96a26 26 0 0 0 7.68-3.84q3.52-2.88 5.76-7.36 2.56-4.48 2.56-11.2t-3.2-11.84q-3.2-5.44-8.64-8.32-5.12-3.2-11.52-3.2h-34.56zm230.64 122.24q-23.36 0-43.84-8.64-20.16-8.96-35.52-24.64t-24.32-36.16q-8.64-20.8-8.64-44.16 0-24.32 8.32-45.44 8.64-21.12 23.68-37.12t34.88-24.96Q452.81 0 475.53 0q23.36 0 43.52 8.96 20.48 8.64 35.84 24.32t24 36.8q8.64 20.8 8.64 45.12 0 23.68-8.64 44.48-8.32 20.8-23.68 36.8-15.04 15.68-34.88 24.64-19.52 8.96-42.24 8.96m-1.6-58.56q10.88 0 20.48-4.16 9.6-4.48 16.64-11.84 7.36-7.68 11.2-17.92 4.16-10.56 4.16-22.4t-4.16-22.08-11.52-17.92q-7.04-8-16.64-12.16-9.28-4.48-19.84-4.48-10.88 0-20.48 4.48-9.28 4.16-16.64 12.16-7.04 7.68-11.2 17.92t-4.16 22.08q0 11.52 4.16 21.76t11.2 18.24q7.36 7.68 16.64 12.16 9.6 4.16 20.16 4.16m146.785 54.72q-14.08 0-20.16-4.16t-7.36-10.88-1.28-14.4V31.68q0-7.04 1.28-13.44 1.28-6.72 7.36-10.88 6.08-4.48 20.8-4.48 9.92 0 14.4 1.28 4.8 1.28 6.72 3.2 2.24 1.92 4.48 4.48l66.24 85.12h-1.92l65.92-84.8q3.2-3.52 5.76-5.44 2.88-1.92 7.36-2.88 4.8-.96 13.44-.96 14.4 0 20.48 4.48 6.08 4.16 7.36 10.88t1.28 14.08v165.12q0 7.04-1.28 13.76t-7.36 10.88-20.8 4.16q-14.4 0-20.48-4.16-6.08-4.48-7.36-11.2a78.6 78.6 0 0 1-1.28-14.08v-90.88l-37.44 50.88-3.84 4.8q-2.56 3.2-7.36 5.76t-13.44 2.56-13.76-2.56q-4.8-2.56-7.36-5.44-2.56-3.2-3.84-5.12l-37.12-50.56v91.2q0 7.04-1.28 13.76t-7.36 10.88-20.8 4.16m331.39 3.84q-23.36 0-43.84-8.64-20.16-8.96-35.52-24.64t-24.32-36.16q-8.64-20.8-8.64-44.16 0-24.32 8.32-45.44 8.64-21.12 23.68-37.12t34.88-24.96Q929.385 0 952.105 0q23.36 0 43.52 8.96c13.655 5.76 25.605 13.867 35.835 24.32q15.36 15.68 24 36.8c5.77 13.867 8.65 28.907 8.65 45.12 0 15.787-2.88 30.613-8.65 44.48q-8.31 20.8-23.67 36.8-15.046 15.68-34.885 24.64-19.52 8.96-42.24 8.96m-1.6-58.56q10.88 0 20.48-4.16 9.6-4.48 16.64-11.84 7.359-7.68 11.205-17.92c2.77-7.04 4.16-14.507 4.16-22.4s-1.39-15.253-4.16-22.08q-4.166-10.24-11.525-17.92-7.04-8-16.64-12.16-9.28-4.48-19.84-4.48-10.88 0-20.48 4.48-9.28 4.16-16.64 12.16-7.04 7.68-11.2 17.92t-4.16 22.08q0 11.52 4.16 21.76t11.2 18.24q7.36 7.68 16.64 12.16 9.6 4.16 20.16 4.16"
+            />
+          </svg>
+        </div>
+        <span class="mode-badge" id="room-mode-badge">기록 동기화</span>
+      </div>
+
+      <div class="header-controls">
+        <span
+          id="party-conn-badge"
+          style="font-size: 12px; color: #6b7280; font-weight: 600"
+          >연결 중...</span
+        >
+        <button type="button" class="dev-btn" onclick="openCalendar()">
+          📅 순공 캘린더
+        </button>
+        <div class="cam-badge" id="cam-status" style="display: none">
+          <div class="dot"></div>
+          웹캠 OFF
+        </div>
+        <button type="button" class="dev-btn" onclick="triggerCheckNow()">
+          불시검문 테스트
+        </button>
+        <button
+          type="button"
+          class="dev-btn"
+          id="btn-speed"
+          onclick="toggleSpeed()"
+        >
+          60배속 전환
+        </button>
+        <button type="button" class="dev-btn" onclick="skipTimer()">
+          스킵 (데모)
+        </button>
+      </div>
+    </header>
+
+    <main class="main-stage">
+      <!-- [SCREEN 1] 홈 화면 -->
+      <section id="screen-start" class="screen mobile-screen">
+        <div class="phone-frame">
+          <div class="phone-scroll">
+            <div class="home-top">
+              <button
+                type="button"
+                class="current-user-pill"
+                onclick="openAccountSelect()"
+                aria-label="계정 변경"
+              >
+                <span
+                  class="current-user-swatch"
+                  id="current-user-swatch"
+                ></span>
+                <strong id="current-user-label">효정</strong>
+                <span class="user-caret"></span>
+              </button>
+
+              <svg
+                class="home-logo-svg"
+                xmlns="http://www.w3.org/2000/svg"
+                width="117"
+                height="25"
+                fill="none"
+                viewBox="0 0 1065 231"
+              >
+                <path
+                  fill="#ff4d4d"
+                  d="M29.12 226.56q-14.4 0-20.48-4.16-6.08-4.48-7.36-11.2A78.6 78.6 0 0 1 0 197.12V31.68Q0 15.04 6.4 8.96q6.72-6.4 23.68-6.4H147.2q7.36 0 13.76 1.28 6.72 1.28 10.88 7.36T176 32q0 14.4-4.48 20.48-4.16 6.08-10.88 7.36t-14.08 1.28h-88V89.6h58.88q7.36 0 13.12 1.28 6.08.96 9.28 6.4 3.52 5.12 3.52 17.92 0 12.16-3.52 17.28t-9.6 6.08q-5.76.96-13.12.96H58.56v57.92q0 7.04-1.28 13.76t-7.36 11.2q-6.08 4.16-20.8 4.16m188.89-.32q-14.4 0-20.48-4.16-6.08-4.48-7.36-11.2a78.6 78.6 0 0 1-1.28-14.08V31.68q0-7.04 1.28-13.76t7.36-10.88q6.08-4.48 20.8-4.48h64.32q12.16 0 26.24 5.12 14.08 4.8 26.56 15.04t20.48 25.6 8 36.48q0 14.72-4.48 27.52-4.16 12.8-12.8 23.36-8.32 10.24-20.48 18.24-11.84 7.68-27.2 12.16h-51.52v31.04q0 7.04-1.28 13.76t-7.36 11.2q-6.08 4.16-20.8 4.16m134.08-7.68q-14.4 10.88-22.72 8.64-8.32-1.92-17.92-14.72l-58.88-80 66.56-8.32 39.68 53.44q6.4 9.28 8 15.68 1.92 6.4-1.6 12.16t-13.12 13.12M247.45 107.84h35.2q2.88 0 6.72-.96a26 26 0 0 0 7.68-3.84q3.52-2.88 5.76-7.36 2.56-4.48 2.56-11.2t-3.2-11.84q-3.2-5.44-8.64-8.32-5.12-3.2-11.52-3.2h-34.56zm230.64 122.24q-23.36 0-43.84-8.64-20.16-8.96-35.52-24.64t-24.32-36.16q-8.64-20.8-8.64-44.16 0-24.32 8.32-45.44 8.64-21.12 23.68-37.12t34.88-24.96Q452.81 0 475.53 0q23.36 0 43.52 8.96 20.48 8.64 35.84 24.32t24 36.8q8.64 20.8 8.64 45.12 0 23.68-8.64 44.48-8.32 20.8-23.68 36.8-15.04 15.68-34.88 24.64-19.52 8.96-42.24 8.96m-1.6-58.56q10.88 0 20.48-4.16 9.6-4.48 16.64-11.84 7.36-7.68 11.2-17.92 4.16-10.56 4.16-22.4t-4.16-22.08-11.52-17.92q-7.04-8-16.64-12.16-9.28-4.48-19.84-4.48-10.88 0-20.48 4.48-9.28 4.16-16.64 12.16-7.04 7.68-11.2 17.92t-4.16 22.08q0 11.52 4.16 21.76t11.2 18.24q7.36 7.68 16.64 12.16 9.6 4.16 20.16 4.16m146.785 54.72q-14.08 0-20.16-4.16t-7.36-10.88-1.28-14.4V31.68q0-7.04 1.28-13.44 1.28-6.72 7.36-10.88 6.08-4.48 20.8-4.48 9.92 0 14.4 1.28 4.8 1.28 6.72 3.2 2.24 1.92 4.48 4.48l66.24 85.12h-1.92l65.92-84.8q3.2-3.52 5.76-5.44 2.88-1.92 7.36-2.88 4.8-.96 13.44-.96 14.4 0 20.48 4.48 6.08 4.16 7.36 10.88t1.28 14.08v165.12q0 7.04-1.28 13.76t-7.36 10.88-20.8 4.16q-14.4 0-20.48-4.16-6.08-4.48-7.36-11.2a78.6 78.6 0 0 1-1.28-14.08v-90.88l-37.44 50.88-3.84 4.8q-2.56 3.2-7.36 5.76t-13.44 2.56-13.76-2.56q-4.8-2.56-7.36-5.44-2.56-3.2-3.84-5.12l-37.12-50.56v91.2q0 7.04-1.28 13.76t-7.36 10.88-20.8 4.16m331.39 3.84q-23.36 0-43.84-8.64-20.16-8.96-35.52-24.64t-24.32-36.16q-8.64-20.8-8.64-44.16 0-24.32 8.32-45.44 8.64-21.12 23.68-37.12t34.88-24.96Q929.385 0 952.105 0q23.36 0 43.52 8.96c13.655 5.76 25.605 13.867 35.835 24.32q15.36 15.68 24 36.8c5.77 13.867 8.65 28.907 8.65 45.12 0 15.787-2.88 30.613-8.65 44.48q-8.31 20.8-23.67 36.8-15.046 15.68-34.885 24.64-19.52 8.96-42.24 8.96m-1.6-58.56q10.88 0 20.48-4.16 9.6-4.48 16.64-11.84 7.359-7.68 11.205-17.92c2.77-7.04 4.16-14.507 4.16-22.4s-1.39-15.253-4.16-22.08q-4.166-10.24-11.525-17.92-7.04-8-16.64-12.16-9.28-4.48-19.84-4.48-10.88 0-20.48 4.48-9.28 4.16-16.64 12.16-7.04 7.68-11.2 17.92t-4.16 22.08q0 11.52 4.16 21.76t11.2 18.24q7.36 7.68 16.64 12.16 9.6 4.16 20.16 4.16"
+                />
+              </svg>
+            </div>
+
+            <div class="focus-card">
+              <p class="focus-label">오늘 총 집중한 시간은</p>
+              <div class="focus-time" id="home-focus-time">00: 00: 00</div>
+              <button type="button" class="focus-cta" onclick="startStudy()">
+                <span>이어서 공부하기</span>
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+                  <path
+                    d="M7 4.5v15l13-7.5z"
+                    fill="#ffffff"
+                    stroke="#ffffff"
+                    stroke-width="2"
+                    stroke-linejoin="round"
+                  />
+                </svg>
+              </button>
+            </div>
+
+            <div class="world-clock-bar" id="home-world-clock"></div>
+
+            <h3 class="home-section-title">지금 접속중인 친구</h3>
+            <div class="profile-row" id="start-profile-row"></div>
+
+            <div class="home-extra">
+              <button
+                type="button"
+                id="btn-open-vocab"
+                class="btn-sub vocab-entry-btn"
+                style="display: none"
+                onclick="openVocab()"
+              >
+                📖 영단어장 (<span id="home-vocab-count">5</span>)
+              </button>
+
+              <div class="start-sub-links">
+                <button
+                  type="button"
+                  class="btn-text"
+                  id="btn-demo-live"
+                  onclick="toggleDemoFriend()"
+                >
+                  🟢 라이브 시뮬레이션
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <nav class="tab-bar" data-active="home"></nav>
+        </div>
+      </section>
+
+      <!-- [SCREEN 1.2] 영단어장 -->
+      <section id="screen-vocab" class="screen">
+        <div class="clean-container">
+          <div
+            style="
+              display: flex;
+              justify-content: space-between;
+              align-items: center;
+            "
+          >
+            <h2 class="screen-title">영단어장</h2>
+            <button
+              type="button"
+              class="btn-sub"
+              style="padding: 10px 18px; font-size: 14px"
+              onclick="goHome()"
+            >
+              ← 돌아가기
+            </button>
+          </div>
+
+          <div class="vocab-add-row">
+            <input type="text" id="vocab-word-input" placeholder="영단어" />
+            <input
+              type="text"
+              id="vocab-meaning-input"
+              placeholder="뜻"
+              onkeydown="if (event.key === 'Enter') addVocab();"
+            />
+            <button
+              type="button"
+              class="btn-main"
+              style="padding: 12px 20px; font-size: 14px; white-space: nowrap"
+              onclick="addVocab()"
+            >
+              추가
+            </button>
+          </div>
+
+          <div class="vocab-list-wrap" id="vocab-list"></div>
+        </div>
+      </section>
+
+      <!-- [SCREEN 1.5] 3인 공용 순공시간 캘린더 -->
+      <section id="screen-calendar" class="screen mobile-screen">
+        <div class="phone-frame">
+          <div class="phone-scroll">
+            <h2 class="cal-title">순공 캘린더</h2>
+            <p class="cal-subtitle">
+              최근 3개월까지의 공부기록을 확인할 수 있어요.
+            </p>
+
+            <div class="calendar-legend" id="calendar-legend"></div>
+
+            <div class="cal-month-nav">
+              <button
+                type="button"
+                class="cal-nav-btn"
+                id="cal-prev-btn"
+                onclick="shiftCalendarMonth(-1)"
+                aria-label="이전 달"
+              >
+                <svg width="12" height="20" viewBox="0 0 9 15" fill="none">
+                  <path
+                    d="M7.5 1.5L1.5 7.5L7.5 13.5"
+                    stroke="currentColor"
+                    stroke-width="3"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  />
+                </svg>
+              </button>
+              <span class="cal-month-label" id="calendar-month-label"
+                ><span>2026년 11월</span></span
+              >
+              <button
+                type="button"
+                class="cal-nav-btn"
+                id="cal-next-btn"
+                onclick="shiftCalendarMonth(1)"
+                aria-label="다음 달"
+              >
+                <svg
+                  width="12"
+                  height="20"
+                  viewBox="0 0 9 15"
+                  fill="none"
+                  style="transform: scaleX(-1)"
+                >
+                  <path
+                    d="M7.5 1.5L1.5 7.5L7.5 13.5"
+                    stroke="currentColor"
+                    stroke-width="3"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  />
+                </svg>
+              </button>
+            </div>
+
+            <div class="calendar-weekdays">
+              <div>일</div>
+              <div>월</div>
+              <div>화</div>
+              <div>수</div>
+              <div>목</div>
+              <div>금</div>
+              <div>토</div>
+            </div>
+            <div class="calendar-grid" id="calendar-grid"></div>
+
+            <div class="cal-detail-box" id="cal-day-detail"></div>
+          </div>
+
+          <nav class="tab-bar" data-active="calendar"></nav>
+        </div>
+      </section>
+
+      <!-- [STEP 1] 타이머 설정 -->
+      <section id="screen-setup" class="screen" onclick="onSetupBgClick(event)">
+        <div
+          id="live-setup-collab-layer"
+          class="live-setup-collab-layer"
+          style="display: none"
+        >
+          <div
+            id="partner-live-cursor"
+            class="partner-live-cursor"
+            style="display: none"
+          >
+            <span class="cursor-arrow">▲</span>
+            <span id="partner-cursor-name" class="partner-cursor-name"
+              >상대방</span
+            >
+          </div>
+
+          <div
+            id="figma-active-pin"
+            class="figma-comment-pin"
+            style="display: none"
+          >
+            <span class="figma-pin-author" id="figma-pin-author"></span>
+            <span class="figma-pin-text" id="figma-pin-text"></span>
+          </div>
+
+          <div
+            id="figma-comment-input-box"
+            class="figma-comment-input-box"
+            style="display: none"
+            onclick="event.stopPropagation()"
+          >
+            <input
+              type="text"
+              id="figma-comment-input"
+              placeholder="메모 입력..."
+              onkeydown="onPinInputKey(event)"
+            />
+            <button
+              type="button"
+              class="figma-comment-submit"
+              onclick="submitPin()"
+            >
+              등록
+            </button>
+          </div>
+        </div>
+
+        <div class="clean-container" onclick="event.stopPropagation()">
+          <div class="setup-header-row">
+            <div class="setup-title-group">
+              <button
+                type="button"
+                class="btn-back"
+                aria-label="뒤로가기"
+                onclick="goHome()"
+              >
+                <svg
+                  width="9"
+                  height="15"
+                  viewBox="0 0 9 15"
+                  fill="none"
+                  xmlns="http://www.w3.org/2000/svg"
+                >
+                  <path
+                    d="M7.5 1.5L1.5 7.5L7.5 13.5"
+                    stroke-width="3"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke="#323231"
+                  />
+                </svg>
+              </button>
+              <h2 class="screen-title">타이머 설정</h2>
+            </div>
+          </div>
+
+          <div id="session-nodes-list" class="session-vertical-list"></div>
+
+          <button
+            type="button"
+            class="btn-add-session"
+            id="btn-add-session"
+            onclick="addSession()"
+            aria-label="세션 추가"
+          >
+            <svg
+              width="45"
+              height="45"
+              viewBox="0 0 83 83"
+              fill="none"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              <path
+                class="add-ring"
+                d="M41.25 78.75C61.9607 78.75 78.75 61.9607 78.75 41.25C78.75 20.5393 61.9607 3.75 41.25 3.75C20.5393 3.75 3.75 20.5393 3.75 41.25C3.75 61.9607 20.5393 78.75 41.25 78.75Z"
+                stroke-width="7.5"
+              />
+              <path
+                class="add-plus"
+                d="M41.25 26.25V41.25M41.25 41.25V56.25M41.25 41.25H56.25M41.25 41.25H26.25"
+                stroke-width="7.5"
+                stroke-linecap="round"
+              />
+            </svg>
+          </button>
+
+          <div class="end-eta-texts">
+            <span class="live-end-eta" id="live-end-eta">종료 예정</span>
+            <span class="live-end-eta-other" id="live-end-eta-other"></span>
+          </div>
+          ㅌ
+          <button
+            type="button"
+            class="btn-main"
+            style="width: 100%"
+            onclick="startSet()"
+          >
+            시작하기
+          </button>
+        </div>
+      </section>
+
+      <!-- [STEP 2] 집중 세션 -->
+      <section id="screen-work" class="screen">
+        <div class="clean-container work-wide">
+          <div class="work-top-meta">
+            <div id="session-step-blocks" class="step-blocks-wrap"></div>
+
+            <div class="status-pills">
+              <span class="pill-badge yellow" id="yellow-card-badge"
+                >옐로카드 0장</span
+              >
+              <span class="pill-badge break-pool"
+                >자유 휴식
+                <strong id="free-break-remain-text">30분 00초</strong></span
+              >
+            </div>
+          </div>
+
+          <div class="timer-display" id="work-timer">25:00</div>
+          <div
+            id="sim-speed-label"
+            style="
+              text-align: center;
+              font-size: 12px;
+              color: #9ca3af;
+              margin-top: -12px;
+            "
+          >
+            1x
+          </div>
+
+          <div
+            id="live-check-result-banner"
+            class="live-check-banner"
+            style="display: none"
+          ></div>
+
+          <div class="study-room-stage" id="study-room-stage"></div>
+
+          <div class="pause-controls-area">
+            <button
+              type="button"
+              class="btn-pause-circle"
+              id="btn-pause-toggle"
+              onclick="pauseWork()"
+              aria-label="일시정지"
+            >
+              <span class="pause-bars"><i></i><i></i></span>
+            </button>
+
+            <div
+              id="pause-reason-box"
+              class="pause-reason-box"
+              style="display: none"
+            >
+              <div class="pause-warning">
+                일시정지 (<span id="paused-elapsed-sec">0</span>초 경과)
+              </div>
+              <input
+                type="text"
+                id="pause-reason-input"
+                placeholder="일시정지 사유"
+              />
+              <button
+                type="button"
+                class="btn-main"
+                style="padding: 12px 20px; font-size: 15px"
+                onclick="resumeWork()"
+              >
+                집중 재개
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- [STEP 3] 5분 휴식 -->
+      <section id="screen-break" class="screen">
+        <div class="clean-container">
+          <div
+            style="
+              display: flex;
+              justify-content: space-between;
+              align-items: center;
+            "
+          >
+            <div id="break-step-blocks" class="step-blocks-wrap"></div>
+          </div>
+
+          <div class="timer-display break-big-timer" id="break-timer">
+            05:00
+          </div>
+
+          <div
+            id="verdict-box"
+            class="verdict-banner verdict-red"
+            style="display: none"
+          ></div>
+
+          <div class="msg-action-area">
+            <div id="msg-prompt-card" class="msg-prompt-card">
+              <div class="msg-prompt-header">
+                <div class="msg-prompt-title" id="msg-card-title">
+                  응원 메시지
+                </div>
+                <button
+                  type="button"
+                  class="btn-text"
+                  id="btn-cancel-msg-composer"
+                  style="display: none; font-size: 13px"
+                  onclick="collapseMsgCard()"
+                >
+                  접기
+                </button>
+              </div>
+
+              <div id="msg-card-expand-body" class="msg-card-expand-body">
+                <div class="msg-card-expand-inner">
+                  <input
+                    type="text"
+                    id="my-break-msg-input"
+                    placeholder="한마디 입력"
+                  />
+
+                  <div class="draw-pad-wrap">
+                    <canvas
+                      id="shape-draw-canvas"
+                      width="280"
+                      height="160"
+                    ></canvas>
+                    <div
+                      style="
+                        display: flex;
+                        justify-content: flex-end;
+                        width: 280px;
+                        margin-top: 4px;
+                      "
+                    >
+                      <button
+                        type="button"
+                        class="btn-text"
+                        style="font-size: 12px"
+                        onclick="clearDrawPad()"
+                      >
+                        지우기
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                class="btn-sub"
+                id="btn-msg-card-action"
+                onclick="toggleMsgCardAction()"
+              >
+                작성하기
+              </button>
+
+              <div
+                id="msg-saved-toast"
+                style="
+                  display: none;
+                  color: #10b981;
+                  font-size: 13px;
+                  font-weight: 700;
+                  text-align: center;
+                "
+              >
+                전송됨
+              </div>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            id="btn-retry-session"
+            class="btn-main"
+            style="display: none"
+            onclick="enterGate(true)"
+          >
+            관문 통과 후 재시작
+          </button>
+        </div>
+      </section>
+
+      <!-- [STEP 4] 2단계 통합 관문 (1단계: 개인 루틴 → 2단계: 공통 두뇌체조) -->
+      <section id="screen-return" class="screen">
+        <div class="clean-container" style="max-width: 680px">
+          <div
+            style="
+              display: flex;
+              justify-content: space-between;
+              align-items: center;
+            "
+          >
+            <div id="return-step-blocks" class="step-blocks-wrap"></div>
+            <span class="personal-gate-badge" id="gate-step-badge"
+              >1단계 · 개인 루틴</span
+            >
+          </div>
+
+          <h2 class="screen-title" id="gate-heading" style="text-align: center">
+            세션 재개 관문
+          </h2>
+
+          <!-- [활동 모듈 A] 목 스트레칭 & 자세 교정 -->
+          <div
+            id="module-stretch"
+            class="personal-gate-card gate-module"
+            style="display: none"
+          >
+            <div class="neck-steps-row">
+              <div class="neck-step-pill" id="stretch-step-left">
+                1. 왼쪽 기울이기
+              </div>
+              <div class="neck-step-pill" id="stretch-step-right">
+                2. 오른쪽 기울이기
+              </div>
+              <div class="neck-step-pill" id="stretch-step-posture">
+                3. 바른 자세
+              </div>
+            </div>
+            <div
+              id="stretch-progress-text"
+              style="
+                font-size: 13px;
+                font-weight: 700;
+                color: #ff4d4d;
+                text-align: center;
+              "
+            >
+              웹캠 인식 중...
+            </div>
+          </div>
+
+          <!-- [활동 모듈 B] 작업물 저장 단축키 (Ctrl + S) -->
+          <div
+            id="module-shortcut"
+            class="personal-gate-card gate-module"
+            style="display: none; align-items: center"
+          >
+            <div class="shortcut-keycap-row">
+              <kbd id="keycap-ctrl" class="keycap-btn" onclick="passShortcut()"
+                >Ctrl</kbd
+              >
+              <span class="keycap-plus">+</span>
+              <kbd id="keycap-s" class="keycap-btn" onclick="passShortcut()"
+                >S</kbd
+              >
+            </div>
+            <div id="shortcut-status-msg" class="ctrls-status-msg">
+              저장 대기 중
+            </div>
+          </div>
+
+          <!-- [활동 모듈 C] 영단어 복습 테스트 -->
+          <div
+            id="module-vocab"
+            class="personal-gate-card gate-module"
+            style="display: none"
+          >
+            <div id="quiz-list" class="wonyoung-quiz-list"></div>
+            <button
+              type="button"
+              id="btn-quiz-submit"
+              class="btn-main"
+              style="margin-top: 6px"
+              onclick="gradeQuiz()"
+            >
+              채점하기
+            </button>
+            <button
+              type="button"
+              id="btn-quiz-next"
+              class="btn-main"
+              style="margin-top: 6px; display: none; background: #3238b6"
+              onclick="completeRoutine()"
+            >
+              다음 단계 →
+            </button>
+          </div>
+
+          <!-- [활동 모듈 D] 양손 서로 다른 문양 따라 그리기 -->
+          <div
+            id="module-dual-trace"
+            class="personal-gate-card gate-module"
+            style="display: none; text-align: center; align-items: center"
+          >
+            <p style="font-size: 15px; font-weight: 800; color: #111827">
+              양손 검지로 왼쪽·오른쪽 서로 다른 문양을 동시에 따라 그리세요
+            </p>
+            <div class="dual-shape-preview-row">
+              <div class="shape-preview-card">
+                <span class="shape-hand-tag" id="left-shape-tag"
+                  >왼손 문양</span
+                >
+                <canvas
+                  id="left-shape-preview"
+                  width="180"
+                  height="120"
+                ></canvas>
+              </div>
+              <div class="shape-preview-card">
+                <span class="shape-hand-tag" id="right-shape-tag"
+                  >오른손 문양</span
+                >
+                <canvas
+                  id="right-shape-preview"
+                  width="180"
+                  height="120"
+                ></canvas>
+              </div>
+            </div>
+            <div
+              id="dual-trace-progress"
+              style="font-size: 13px; font-weight: 700; color: #10b981"
+            >
+              왼손 0% · 오른손 0%
+            </div>
+          </div>
+
+          <!-- [활동 모듈 E] 엄지·새끼 엇갈려 펴기 손가락 체조 -->
+          <div
+            id="module-finger-switch"
+            class="personal-gate-card gate-module"
+            style="display: none; text-align: center; align-items: center"
+          >
+            <p style="font-size: 15px; font-weight: 800; color: #111827">
+              그림처럼 한 손은 엄지, 반대 손은 새끼손가락을 펴주세요
+            </p>
+
+            <div class="finger-guide-grid">
+              <div class="finger-guide-card" id="finger-step-1-card">
+                <span class="finger-step-badge">1단계</span>
+                <svg
+                  width="170"
+                  height="92"
+                  viewBox="0 0 170 92"
+                  fill="none"
+                  xmlns="http://www.w3.org/2000/svg"
+                >
+                  <g transform="translate(12, 10)">
+                    <rect
+                      x="22"
+                      y="34"
+                      width="44"
+                      height="36"
+                      rx="14"
+                      fill="#FDE68A"
+                      stroke="#1F2937"
+                      stroke-width="2.5"
+                    />
+                    <path
+                      d="M22 48 L6 34 C3 31 6 24 12 26 L26 38"
+                      fill="#FDE68A"
+                      stroke="#1F2937"
+                      stroke-width="2.5"
+                      stroke-linecap="round"
+                    />
+                    <rect
+                      x="25"
+                      y="28"
+                      width="9"
+                      height="14"
+                      rx="4.5"
+                      fill="#FCD34D"
+                      stroke="#1F2937"
+                      stroke-width="2"
+                    />
+                    <rect
+                      x="35"
+                      y="27"
+                      width="9"
+                      height="15"
+                      rx="4.5"
+                      fill="#FCD34D"
+                      stroke="#1F2937"
+                      stroke-width="2"
+                    />
+                    <rect
+                      x="45"
+                      y="28"
+                      width="9"
+                      height="14"
+                      rx="4.5"
+                      fill="#FCD34D"
+                      stroke="#1F2937"
+                      stroke-width="2"
+                    />
+                    <rect
+                      x="55"
+                      y="30"
+                      width="8"
+                      height="13"
+                      rx="4"
+                      fill="#FCD34D"
+                      stroke="#1F2937"
+                      stroke-width="2"
+                    />
+                  </g>
+                  <g transform="translate(92, 10)">
+                    <rect
+                      x="12"
+                      y="34"
+                      width="44"
+                      height="36"
+                      rx="14"
+                      fill="#FDE68A"
+                      stroke="#1F2937"
+                      stroke-width="2.5"
+                    />
+                    <rect
+                      x="14"
+                      y="30"
+                      width="9"
+                      height="13"
+                      rx="4"
+                      fill="#FCD34D"
+                      stroke="#1F2937"
+                      stroke-width="2"
+                    />
+                    <rect
+                      x="24"
+                      y="28"
+                      width="9"
+                      height="14"
+                      rx="4.5"
+                      fill="#FCD34D"
+                      stroke="#1F2937"
+                      stroke-width="2"
+                    />
+                    <rect
+                      x="34"
+                      y="27"
+                      width="9"
+                      height="15"
+                      rx="4.5"
+                      fill="#FCD34D"
+                      stroke="#1F2937"
+                      stroke-width="2"
+                    />
+                    <rect
+                      x="45"
+                      y="10"
+                      width="9"
+                      height="28"
+                      rx="4.5"
+                      fill="#FF4D4D"
+                      stroke="#1F2937"
+                      stroke-width="2.2"
+                    />
+                  </g>
+                </svg>
+                <div class="finger-guide-caption">
+                  왼손 엄지 👍 · 오른손 새끼 🤙
+                </div>
+              </div>
+
+              <div class="finger-guide-card" id="finger-step-2-card">
+                <span class="finger-step-badge">2단계 (반대로)</span>
+                <svg
+                  width="170"
+                  height="92"
+                  viewBox="0 0 170 92"
+                  fill="none"
+                  xmlns="http://www.w3.org/2000/svg"
+                >
+                  <g transform="translate(12, 10)">
+                    <rect
+                      x="22"
+                      y="34"
+                      width="44"
+                      height="36"
+                      rx="14"
+                      fill="#FDE68A"
+                      stroke="#1F2937"
+                      stroke-width="2.5"
+                    />
+                    <rect
+                      x="24"
+                      y="10"
+                      width="9"
+                      height="28"
+                      rx="4.5"
+                      fill="#FF4D4D"
+                      stroke="#1F2937"
+                      stroke-width="2.2"
+                    />
+                    <rect
+                      x="34"
+                      y="27"
+                      width="9"
+                      height="15"
+                      rx="4.5"
+                      fill="#FCD34D"
+                      stroke="#1F2937"
+                      stroke-width="2"
+                    />
+                    <rect
+                      x="44"
+                      y="28"
+                      width="9"
+                      height="14"
+                      rx="4.5"
+                      fill="#FCD34D"
+                      stroke="#1F2937"
+                      stroke-width="2"
+                    />
+                    <rect
+                      x="54"
+                      y="30"
+                      width="9"
+                      height="13"
+                      rx="4"
+                      fill="#FCD34D"
+                      stroke="#1F2937"
+                      stroke-width="2"
+                    />
+                  </g>
+                  <g transform="translate(92, 10)">
+                    <rect
+                      x="12"
+                      y="34"
+                      width="44"
+                      height="36"
+                      rx="14"
+                      fill="#FDE68A"
+                      stroke="#1F2937"
+                      stroke-width="2.5"
+                    />
+                    <path
+                      d="M56 48 L72 34 C75 31 72 24 66 26 L52 38"
+                      fill="#FDE68A"
+                      stroke="#1F2937"
+                      stroke-width="2.5"
+                      stroke-linecap="round"
+                    />
+                    <rect
+                      x="14"
+                      y="30"
+                      width="8"
+                      height="13"
+                      rx="4"
+                      fill="#FCD34D"
+                      stroke="#1F2937"
+                      stroke-width="2"
+                    />
+                    <rect
+                      x="23"
+                      y="28"
+                      width="9"
+                      height="14"
+                      rx="4.5"
+                      fill="#FCD34D"
+                      stroke="#1F2937"
+                      stroke-width="2"
+                    />
+                    <rect
+                      x="33"
+                      y="27"
+                      width="9"
+                      height="15"
+                      rx="4.5"
+                      fill="#FCD34D"
+                      stroke="#1F2937"
+                      stroke-width="2"
+                    />
+                    <rect
+                      x="43"
+                      y="28"
+                      width="9"
+                      height="14"
+                      rx="4.5"
+                      fill="#FCD34D"
+                      stroke="#1F2937"
+                      stroke-width="2"
+                    />
+                  </g>
+                </svg>
+                <div class="finger-guide-caption">
+                  왼손 새끼 🤙 · 오른손 엄지 👍
+                </div>
+              </div>
+            </div>
+
+            <div
+              id="finger-switch-progress"
+              style="font-size: 13px; font-weight: 700; color: #10b981"
+            >
+              1단계 손모양 인식 대기 중...
+            </div>
+          </div>
+
+          <div
+            id="live-gate-wait-banner"
+            class="live-check-banner"
+            style="display: none"
+          ></div>
+        </div>
+      </section>
+
+      <!-- [STEP 5-A] 라이브 세트 종료 후 준비 대기방 -->
+      <section id="screen-live-lobby" class="screen">
+        <div class="clean-container lobby-wide">
+          <div class="lobby-top-bar">
+            <h2 class="screen-title">다음 세트 대기방</h2>
+            <div class="lobby-free-break-pill">
+              자유 휴식 <strong id="lobby-free-break-timer">30:00</strong>
+            </div>
+          </div>
+
+          <div class="lobby-arena" id="lobby-arena">
+            <div class="lobby-zone stop-zone" onclick="setLobbyChoice('STOP')">
+              <div class="zone-header">
+                <span class="zone-badge stop">🛑 멈추기</span>
+              </div>
+            </div>
+
+            <div
+              class="lobby-zone continue-zone"
+              onclick="setLobbyChoice('CONTINUE')"
+            >
+              <div class="zone-header">
+                <span class="zone-badge cont">🔥 계속하기</span>
+              </div>
+            </div>
+
+            <div id="my-lobby-token" class="lobby-token my-token">
+              <div class="token-avatar" id="my-token-avatar"></div>
+              <div class="token-name" id="my-token-name"></div>
+            </div>
+
+            <div id="partner-lobby-token" class="lobby-token partner-token">
+              <div class="token-avatar" id="partner-token-avatar"></div>
+              <div class="token-name" id="partner-token-name"></div>
+            </div>
+          </div>
+
+          <div class="lobby-footer-row">
+            <span id="lobby-sync-status" class="lobby-sync-status"
+              >멈추기 대기 중</span
+            >
+            <button
+              type="button"
+              class="btn-sub"
+              style="padding: 12px 22px; font-size: 14px"
+              onclick="goHome()"
+            >
+              나가기
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- [STEP 5-B] 혼자 완주 시 30분 자유 휴식 화면 -->
+      <section id="screen-complete" class="screen">
+        <div class="clean-container" style="text-align: center">
+          <h2 class="screen-title">목표 완주</h2>
+          <p
+            style="color: var(--text-sub); font-size: 15px"
+            id="complete-summary"
+          >
+            순공시간 기록 완료
+          </p>
+
+          <div class="free-break-card">
+            <div
+              style="
+                font-size: 13px;
+                font-weight: 700;
+                color: #6b7280;
+                margin-bottom: 4px;
+              "
+            >
+              자유 휴식
+            </div>
+            <div
+              class="timer-display"
+              style="font-size: 52px; color: #10b981"
+              id="free-break-live-timer"
+            >
+              30:00
+            </div>
+            <div
+              id="pause-history-log"
+              style="font-size: 13px; color: #4b5563; margin-top: 8px"
+            ></div>
+          </div>
+
+          <div
+            style="
+              display: flex;
+              gap: 12px;
+              justify-content: center;
+              margin-top: 12px;
+            "
+          >
+            <button type="button" class="btn-main" onclick="startSet()">
+              1세트 더 하기
+            </button>
+            <button type="button" class="btn-sub" onclick="goHome()">
+              홈으로
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- [공용 웹캠 컨테이너] -->
+      <div class="webcam-box" id="webcam-box">
+        <div class="webcam-grid" id="webcam-grid">
+          <div class="cam-tile">
+            <div id="p5-holder"></div>
+            <span class="cam-tile-label" id="my-cam-tile-label">나</span>
+          </div>
+
+          <div class="cam-tile" id="partner-cam-tile" style="display: none">
+            <img id="partner-live-cam-img" alt="상대방 웹캠" />
+            <div id="partner-cam-placeholder" class="partner-cam-placeholder">
+              연결 중...
+            </div>
+            <span class="cam-tile-label" id="partner-cam-tile-label"
+              >상대방</span
+            >
+          </div>
+        </div>
+
+        <div class="cam-overlay-text" id="cam-prompt">확인 중...</div>
+        <button type="button" class="btn-force-pass" onclick="forcePassCam()">
+          패스 (테스트)
+        </button>
+      </div>
+    </main>
+
+    <!-- 친구 메시지 팝업 -->
+    <div id="friend-msg-popup" class="modal-backdrop" style="display: none">
+      <div class="modal-card">
+        <div class="modal-tag" id="popup-msg-sender">메시지</div>
+        <p class="modal-msg-body" id="popup-msg-content"></p>
+        <button
+          type="button"
+          class="btn-main"
+          style="width: 100%; padding: 14px"
+          onclick="closeMsgPopup()"
+        >
+          확인
+        </button>
+      </div>
+    </div>
+
+    <script src="sketch.js"></script>
+  </body>
+</html>
