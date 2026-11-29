@@ -238,7 +238,6 @@ let isMsgExpanded = false;
 let isRetryGate = false;
 let gatePhase = "ROUTINE"; // 'ROUTINE' (1단계) -> 'BRAIN_GYM' (2단계)
 let gatePassed = false;
-let lastCamSendTime = 0;
 
 let stretchState = { leftDone: false, rightDone: false, holdFrames: 0 };
 let shortcutDone = false;
@@ -305,7 +304,6 @@ function connectPartyAsync() {
       cursorX: 50,
       cursorY: 50,
       brainGymPassed: false,
-      liveCamFrame: "",
     });
 
     guests = partyLoadGuestShareds();
@@ -546,19 +544,6 @@ function renderCamFrame() {
     drawKeypoints(poses[0].keypoints.filter((k) => k.confidence > 0.3));
     checkBodyPose(poses[0]);
   }
-
-  if (
-    partnerId !== null &&
-    ["STRETCH", "DUAL_TRACE", "FINGER_SWITCH"].includes(camMode)
-  ) {
-    const now = Date.now();
-    if (now - lastCamSendTime > 240 && my && drawingContext?.canvas) {
-      lastCamSendTime = now;
-      try {
-        my.liveCamFrame = drawingContext.canvas.toDataURL("image/jpeg", 0.32);
-      } catch (e) {}
-    }
-  }
 }
 
 function drawKeypoints(kps) {
@@ -579,18 +564,7 @@ function startCam(mode, promptText) {
 
   document.getElementById("my-cam-tile-label").innerText =
     `${MEMBERS[myId].name} (나)`;
-  const partnerTile = document.getElementById("partner-cam-tile");
-
-  if (
-    partnerId !== null &&
-    ["STRETCH", "DUAL_TRACE", "FINGER_SWITCH"].includes(mode)
-  ) {
-    partnerTile.style.display = "flex";
-    document.getElementById("partner-cam-tile-label").innerText =
-      MEMBERS[partnerId].name;
-  } else {
-    partnerTile.style.display = "none";
-  }
+  // 카메라 화면은 공유하지 않음 (개인정보): 내 카메라 칸만 보여 줌
 
   const attachDetectors = () => {
     if (!video || !video.elt) return;
@@ -673,12 +647,31 @@ function startCam(mode, promptText) {
     video.style("opacity", "0");
     video.style("pointer-events", "none");
     video.elt.onloadeddata = () => {
+      fitCamToVideo();
       video.elt.play().catch(() => {});
       attachDetectors();
     };
   } else {
     video.elt.play();
     attachDetectors();
+  }
+}
+
+// 휴대폰 전면 카메라는 세로 영상이 들어와서, 가로 4:3 캔버스에 그리면 세로로 늘어나 보임
+// → 실제 영상 비율에 맞춰 캔버스·인식 크기·화면 타일 크기를 다시 잡음 (긴 변 320px)
+function fitCamToVideo() {
+  const vw = video?.elt?.videoWidth;
+  const vh = video?.elt?.videoHeight;
+  if (!vw || !vh) return;
+  const LONG = 320;
+  const w = vw >= vh ? LONG : Math.round((LONG * vw) / vh);
+  const h = vw >= vh ? Math.round((LONG * vh) / vw) : LONG;
+  resizeCanvas(w, h);
+  video.size(w, h);
+  const box = document.getElementById("webcam-box");
+  if (box) {
+    box.style.setProperty("--cam-w", `${Math.round(w * 0.75)}px`);
+    box.style.setProperty("--cam-h", `${Math.round(h * 0.75)}px`);
   }
 }
 
@@ -705,8 +698,6 @@ function stopCam() {
   }
   poses = [];
   hands = [];
-  if (my) my.liveCamFrame = "";
-  document.getElementById("partner-cam-tile").style.display = "none";
   document.getElementById("webcam-box").classList.remove("visible");
   const badge = document.getElementById("cam-status");
   badge.classList.remove("on");
@@ -773,42 +764,51 @@ function checkBodyPose(pose) {
   }
 }
 
+// 도형 좌표(280 x 160 그림판 기준)를 비율 그대로 box 안에 맞춰 넣음 (가로/세로로 늘어나지 않게)
+function fitShapePoint(pt, box) {
+  const s = Math.min(box.w / 280, box.h / 160);
+  return {
+    x: box.x + (box.w - 280 * s) / 2 + pt.x * s,
+    y: box.y + (box.h - 160 * s) / 2 + pt.y * s,
+  };
+}
+
+function traceBox(isLeft) {
+  return {
+    x: isLeft ? 8 : width * 0.52,
+    y: 34,
+    w: width * 0.46,
+    h: height * 0.72,
+  };
+}
+
 function drawTraceOverlay() {
   stroke(255, 255, 255, 90);
   strokeWeight(1.5);
   line(width / 2, 10, width / 2, height - 10);
 
-  const renderTarget = (pts, doneArr, offsetX, dotColor) => {
+  const renderTarget = (pts, doneArr, box, dotColor) => {
     if (!pts.length) return;
     noFill();
     stroke(255, 255, 255, 180);
     strokeWeight(3);
     beginShape();
-    for (const pt of pts)
-      vertex(
-        offsetX + (pt.x / 280) * (width * 0.46),
-        (pt.y / 160) * (height * 0.72) + 34,
-      );
+    for (const pt of pts) {
+      const p = fitShapePoint(pt, box);
+      vertex(p.x, p.y);
+    }
     endShape();
 
     noStroke();
     pts.forEach((pt, i) => {
+      const p = fitShapePoint(pt, box);
       fill(doneArr[i] ? "#10B981" : dotColor);
-      circle(
-        offsetX + (pt.x / 280) * (width * 0.46),
-        (pt.y / 160) * (height * 0.72) + 34,
-        doneArr[i] ? 8 : 6,
-      );
+      circle(p.x, p.y, doneArr[i] ? 8 : 6);
     });
   };
 
-  renderTarget(traceState.leftShape, traceState.leftDone, 8, "#FF4D4D");
-  renderTarget(
-    traceState.rightShape,
-    traceState.rightDone,
-    width * 0.52,
-    "#3B82F6",
-  );
+  renderTarget(traceState.leftShape, traceState.leftDone, traceBox(true), "#FF4D4D");
+  renderTarget(traceState.rightShape, traceState.rightDone, traceBox(false), "#3B82F6");
 
   const renderTrail = (trail, col) => {
     if (trail.length < 2) return;
@@ -836,15 +836,14 @@ function checkDualTrace(detected) {
     const trail = isLeft ? traceState.leftTrail : traceState.rightTrail;
     const shape = isLeft ? traceState.leftShape : traceState.rightShape;
     const done = isLeft ? traceState.leftDone : traceState.rightDone;
-    const offsetX = isLeft ? 8 : width * 0.52;
+    const box = traceBox(isLeft);
 
     trail.push({ x: fx, y: fy });
     if (trail.length > 45) trail.shift();
 
     shape.forEach((pt, i) => {
-      const sx = offsetX + (pt.x / 280) * (width * 0.46);
-      const sy = (pt.y / 160) * (height * 0.72) + 34;
-      if (dist(fx, fy, sx, sy) < 28) done[i] = true;
+      const p = fitShapePoint(pt, box);
+      if (dist(fx, fy, p.x, p.y) < 28) done[i] = true;
     });
   }
 
@@ -1102,10 +1101,10 @@ function drawPreviewCanvas(canvasId, pts, color) {
   const ctx = cnv.getContext("2d");
   ctx.clearRect(0, 0, cnv.width, cnv.height);
 
+  const box = { x: 12, y: 10, w: cnv.width - 24, h: cnv.height - 20 };
   ctx.beginPath();
   pts.forEach((pt, i) => {
-    const x = (pt.x / 280) * (cnv.width - 24) + 12;
-    const y = (pt.y / 160) * (cnv.height - 20) + 10;
+    const { x, y } = fitShapePoint(pt, box);
     if (i === 0) ctx.moveTo(x, y);
     else ctx.lineTo(x, y);
   });
@@ -1115,8 +1114,7 @@ function drawPreviewCanvas(canvasId, pts, color) {
   ctx.lineJoin = "round";
   ctx.stroke();
 
-  const sx = (pts[0].x / 280) * (cnv.width - 24) + 12;
-  const sy = (pts[0].y / 160) * (cnv.height - 20) + 10;
+  const { x: sx, y: sy } = fitShapePoint(pts[0], box);
   ctx.beginPath();
   ctx.arc(sx, sy, 5, 0, Math.PI * 2);
   ctx.fillStyle = "#FF4D4D";
@@ -1245,26 +1243,9 @@ function syncGateStatus() {
   const guest = Array.isArray(guests)
     ? guests.find((g) => g.memberId === partnerId)
     : null;
-  const imgEl = document.getElementById("partner-live-cam-img");
-  const phEl = document.getElementById("partner-cam-placeholder");
-  const pTile = document.getElementById("partner-cam-tile");
-  const pLabel = document.getElementById("partner-cam-tile-label");
-
-  if (guest?.liveCamFrame) {
-    imgEl.src = guest.liveCamFrame;
-    imgEl.style.display = "block";
-    phEl.style.display = "none";
-  } else if (demoFriendId === partnerId) {
-    phEl.innerText = partner.name;
-    phEl.style.display = "block";
-    imgEl.style.display = "none";
-  }
-
   const partnerDone = Boolean(
     guest?.brainGymPassed || (demoFriendId === partnerId && gatePassed),
   );
-  pTile.classList.toggle("passed", partnerDone);
-  pLabel.innerText = partnerDone ? `${partner.name} · 완료` : partner.name;
 
   if (gatePassed && partnerDone) resumeNextSession();
 }

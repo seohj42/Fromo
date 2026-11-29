@@ -2433,8 +2433,8 @@ body:has(#screen-setup.active) .brand-logo {
 }
 
 .cam-tile {
-  width: 240px;
-  height: 180px;
+  width: var(--cam-w, 240px);
+  height: var(--cam-h, 180px);
   border-radius: 12px;
   overflow: hidden;
   background: #1f2937;
@@ -2449,10 +2449,9 @@ body:has(#screen-setup.active) .brand-logo {
   border-color: #10b981;
 }
 
-#p5-holder canvas,
-#partner-live-cam-img {
-  width: 240px !important;
-  height: 180px !important;
+#p5-holder canvas {
+  width: var(--cam-w, 240px) !important;
+  height: var(--cam-h, 180px) !important;
   object-fit: cover;
   display: block;
 }
@@ -2467,14 +2466,6 @@ body:has(#screen-setup.active) .brand-logo {
   font-weight: 700;
   padding: 3px 8px;
   border-radius: 999px;
-}
-
-.partner-cam-placeholder {
-  color: #9ca3af;
-  font-size: 12px;
-  font-weight: 600;
-  text-align: center;
-  padding: 12px;
 }
 
 .cam-overlay-text {
