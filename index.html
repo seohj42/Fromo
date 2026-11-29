@@ -88,38 +88,75 @@
             />
           </svg>
         </div>
-        <span class="mode-badge" id="room-mode-badge">기록 동기화</span>
       </div>
 
-      <div class="header-controls">
-        <span
-          id="party-conn-badge"
-          style="font-size: 12px; color: #6b7280; font-weight: 600"
-          >연결 중...</span
-        >
-        <button type="button" class="dev-btn" onclick="openCalendar()">
-          📅 순공 캘린더
-        </button>
-        <div class="cam-badge" id="cam-status" style="display: none">
-          <div class="dot"></div>
-          웹캠 OFF
-        </div>
-        <button type="button" class="dev-btn" onclick="triggerCheckNow()">
-          불시검문 테스트
-        </button>
-        <button
-          type="button"
-          class="dev-btn"
-          id="btn-speed"
-          onclick="toggleSpeed()"
-        >
-          60배속 전환
-        </button>
-        <button type="button" class="dev-btn" onclick="skipTimer()">
-          스킵 (데모)
-        </button>
-      </div>
     </header>
+
+    <!-- 라이브 협업 레이어: 친구 커서 + 메모 (타이머 설정 · 쉬는 시간에 사용) -->
+        <div
+          id="live-setup-collab-layer"
+          class="live-setup-collab-layer"
+          style="display: none"
+        >
+          <div
+            id="partner-live-cursor"
+            class="partner-live-cursor"
+            style="display: none"
+          >
+            <span class="cursor-arrow">▲</span>
+            <span id="partner-cursor-name" class="partner-cursor-name"
+              >상대방</span
+            >
+          </div>
+
+          <div
+            id="figma-active-pin"
+            class="figma-comment-pin"
+            style="display: none"
+          >
+            <span class="figma-pin-author" id="figma-pin-author"></span>
+            <span class="figma-pin-text" id="figma-pin-text"></span>
+            <canvas class="figma-pin-drawing" id="figma-pin-drawing" width="140" height="80" hidden></canvas>
+          </div>
+
+          <div
+            id="figma-comment-input-box"
+            class="figma-comment-input-box"
+            style="display: none"
+            onclick="event.stopPropagation()"
+          >
+            <div class="pin-input-row">
+              <input
+                type="text"
+                id="figma-comment-input"
+                placeholder="메모 입력..."
+                maxlength="40"
+                onkeydown="onPinInputKey(event)"
+              />
+              <button type="button" class="pin-draw-toggle" id="pin-draw-toggle" onclick="togglePinDraw()" aria-label="그림 그리기" aria-pressed="false">
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M10.8 2.2l3 3L5.6 13.4 2 14l.6-3.6 8.2-8.2z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+              </button>
+              <button type="button" class="figma-comment-submit" onclick="submitPin()">등록</button>
+            </div>
+            <div class="pin-draw-wrap" id="pin-draw-wrap" hidden>
+              <canvas id="pin-draw-canvas" width="280" height="160" aria-label="메모 그림 그리기"></canvas>
+              <button type="button" class="btn-text pin-draw-clear" onclick="pinPad.clear()">지우기</button>
+            </div>
+          </div>
+        </div>
+
+
+    <!-- 데모용 버튼 (화면 아래쪽) -->
+    <div class="demo-dock" id="demo-dock" style="display: none" aria-label="데모 버튼">
+      <span class="dock-chip" id="party-conn-badge">연결 중...</span>
+      <div class="cam-badge dock-chip" id="cam-status">
+        <div class="dot"></div>
+        웹캠 OFF
+      </div>
+      <button type="button" class="dev-btn" onclick="triggerCheckNow()">집중 확인</button>
+      <button type="button" class="dev-btn" id="btn-speed" onclick="toggleSpeed()">60배속</button>
+      <button type="button" class="dev-btn" onclick="skipTimer()">스킵</button>
+    </div>
 
     <main class="main-stage">
       <!-- [SCREEN 1] 홈 화면 -->
@@ -138,7 +175,6 @@
                   id="current-user-swatch"
                 ></span>
                 <strong id="current-user-label">효정</strong>
-                <span class="user-caret"></span>
               </button>
 
               <svg
@@ -324,55 +360,41 @@
         </div>
       </section>
 
-      <!-- [STEP 1] 타이머 설정 -->
-      <section id="screen-setup" class="screen" onclick="onSetupBgClick(event)">
-        <div
-          id="live-setup-collab-layer"
-          class="live-setup-collab-layer"
-          style="display: none"
-        >
-          <div
-            id="partner-live-cursor"
-            class="partner-live-cursor"
-            style="display: none"
-          >
-            <span class="cursor-arrow">▲</span>
-            <span id="partner-cursor-name" class="partner-cursor-name"
-              >상대방</span
-            >
+      <!-- [SCREEN 1.6] 프로필 -->
+      <section id="screen-profile" class="screen mobile-screen">
+        <div class="phone-frame">
+          <div class="phone-scroll profile-scroll">
+            <h2 class="cal-title">프로필</h2>
+
+            <div class="profile-editor">
+              <div class="profile-photo-wrap">
+                <div class="profile-photo" id="profile-photo"></div>
+                <label class="profile-photo-btn" for="profile-photo-input" aria-label="프로필 사진 바꾸기">
+                  <svg width="18" height="14" viewBox="0 0 24 18" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M15.75 9.75C15.75 10.7446 15.3549 11.6984 14.6517 12.4017C13.9484 13.1049 12.9946 13.5 12 13.5C11.0054 13.5 10.0516 13.1049 9.34835 12.4017C8.64509 11.6984 8.25 10.7446 8.25 9.75C8.25 8.75544 8.64509 7.80161 9.34835 7.09835C10.0516 6.39509 11.0054 6 12 6C12.9946 6 13.9484 6.39509 14.6517 7.09835C15.3549 7.80161 15.75 8.75544 15.75 9.75Z" fill="#323231"/><path d="M3 3C2.20435 3 1.44129 3.31607 0.87868 3.87868C0.316071 4.44129 0 5.20435 0 6L0 15C0 15.7956 0.316071 16.5587 0.87868 17.1213C1.44129 17.6839 2.20435 18 3 18H21C21.7956 18 22.5587 17.6839 23.1213 17.1213C23.6839 16.5587 24 15.7956 24 15V6C24 5.20435 23.6839 4.44129 23.1213 3.87868C22.5587 3.31607 21.7956 3 21 3H19.242C18.4464 2.99983 17.6835 2.68365 17.121 2.121L15.879 0.879C15.3165 0.316352 14.5536 0.000169912 13.758 0H10.242C9.44642 0.000169912 8.68348 0.316352 8.121 0.879L6.879 2.121C6.31652 2.68365 5.55358 2.99983 4.758 3H3ZM3.75 6C3.55109 6 3.36032 5.92098 3.21967 5.78033C3.07902 5.63968 3 5.44891 3 5.25C3 5.05109 3.07902 4.86032 3.21967 4.71967C3.36032 4.57902 3.55109 4.5 3.75 4.5C3.94891 4.5 4.13968 4.57902 4.28033 4.71967C4.42098 4.86032 4.5 5.05109 4.5 5.25C4.5 5.44891 4.42098 5.63968 4.28033 5.78033C4.13968 5.92098 3.94891 6 3.75 6ZM17.25 9.75C17.25 11.1424 16.6969 12.4777 15.7123 13.4623C14.7277 14.4469 13.3924 15 12 15C10.6076 15 9.27226 14.4469 8.28769 13.4623C7.30312 12.4777 6.75 11.1424 6.75 9.75C6.75 8.35761 7.30312 7.02226 8.28769 6.03769C9.27226 5.05312 10.6076 4.5 12 4.5C13.3924 4.5 14.7277 5.05312 15.7123 6.03769C16.6969 7.02226 17.25 8.35761 17.25 9.75Z" fill="#323231"/></svg>
+                </label>
+                <input type="file" id="profile-photo-input" accept="image/*" hidden onchange="onProfilePhotoPicked(this)" />
+              </div>
+              <button type="button" class="profile-photo-reset" id="profile-photo-reset" onclick="resetProfilePhoto()" hidden>기본 이미지로 바꾸기</button>
+
+              <div class="profile-name-field">
+                <label for="profile-name-input">닉네임</label>
+                <div class="profile-name-row">
+                  <input type="text" id="profile-name-input" maxlength="8" autocomplete="off" oninput="onProfileNameInput()" onkeydown="if (event.key === 'Enter') saveProfileName()" />
+                  <button type="button" class="profile-name-save" id="profile-name-save" onclick="saveProfileName()" disabled>저장</button>
+                </div>
+                <p class="profile-name-help" id="profile-name-help">친구들에게 보이는 이름이에요 (최대 8자)</p>
+              </div>
+            </div>
+
+            <button type="button" class="profile-switch-account" onclick="openAccountSelect()">다른 계정으로 접속</button>
           </div>
 
-          <div
-            id="figma-active-pin"
-            class="figma-comment-pin"
-            style="display: none"
-          >
-            <span class="figma-pin-author" id="figma-pin-author"></span>
-            <span class="figma-pin-text" id="figma-pin-text"></span>
-          </div>
-
-          <div
-            id="figma-comment-input-box"
-            class="figma-comment-input-box"
-            style="display: none"
-            onclick="event.stopPropagation()"
-          >
-            <input
-              type="text"
-              id="figma-comment-input"
-              placeholder="메모 입력..."
-              onkeydown="onPinInputKey(event)"
-            />
-            <button
-              type="button"
-              class="figma-comment-submit"
-              onclick="submitPin()"
-            >
-              등록
-            </button>
-          </div>
+          <nav class="tab-bar" data-active="account"></nav>
         </div>
+      </section>
 
+      <!-- [STEP 1] 타이머 설정 -->
+      <section id="screen-setup" class="screen" onclick="onCollabBgClick(event)">
         <div class="clean-container" onclick="event.stopPropagation()">
           <div class="setup-header-row">
             <div class="setup-title-group">
@@ -432,6 +454,16 @@
             </svg>
           </button>
 
+          <!-- 집중 세션: 켜면 쉬는 시간 뒤 루틴 · 두뇌체조 없이 바로 이어서 -->
+          <label class="focus-toggle-row" for="focus-session-toggle">
+            <span class="focus-toggle-text">
+              <strong>집중 세션</strong>
+              <span>쉬는 시간이 끝나면 루틴과 두뇌체조 없이 바로 이어서 공부해요</span>
+            </span>
+            <input type="checkbox" id="focus-session-toggle" class="switch-input" onchange="setFocusSession(this.checked)" />
+            <span class="switch" aria-hidden="true"></span>
+          </label>
+
           <div class="end-eta-texts">
             <span class="live-end-eta" id="live-end-eta">종료 예정</span>
             <span class="live-end-eta-other" id="live-end-eta-other"></span>
@@ -453,29 +485,9 @@
           <div class="work-top-meta">
             <div id="session-step-blocks" class="step-blocks-wrap"></div>
 
-            <div class="status-pills">
-              <span class="pill-badge yellow" id="yellow-card-badge"
-                >옐로카드 0장</span
-              >
-              <span class="pill-badge break-pool"
-                >자유 휴식
-                <strong id="free-break-remain-text">30분 00초</strong></span
-              >
-            </div>
           </div>
 
           <div class="timer-display" id="work-timer">25:00</div>
-          <div
-            id="sim-speed-label"
-            style="
-              text-align: center;
-              font-size: 12px;
-              color: #9ca3af;
-              margin-top: -12px;
-            "
-          >
-            1x
-          </div>
 
           <div
             id="live-check-result-banner"
@@ -496,34 +508,22 @@
               <span class="pause-bars"><i></i><i></i></span>
             </button>
 
-            <div
-              id="pause-reason-box"
-              class="pause-reason-box"
-              style="display: none"
-            >
-              <div class="pause-warning">
-                일시정지 (<span id="paused-elapsed-sec">0</span>초 경과)
+            <!-- 일시정지 모달 (집중 재개를 눌러야 닫힘) -->
+            <div id="pause-reason-box" class="pause-reason-box" style="display: none">
+              <div class="pause-card" role="dialog" aria-modal="true" aria-labelledby="pause-warning">
+                <div class="pause-warning" id="pause-warning">
+                  일시정지 (<span id="paused-elapsed-sec">0</span>초 경과)
+                </div>
+                <input type="text" id="pause-reason-input" placeholder="일시정지 사유" maxlength="40" />
+                <button type="button" class="btn-main pause-resume" onclick="resumeWork()">집중 재개</button>
               </div>
-              <input
-                type="text"
-                id="pause-reason-input"
-                placeholder="일시정지 사유"
-              />
-              <button
-                type="button"
-                class="btn-main"
-                style="padding: 12px 20px; font-size: 15px"
-                onclick="resumeWork()"
-              >
-                집중 재개
-              </button>
             </div>
           </div>
         </div>
       </section>
 
       <!-- [STEP 3] 5분 휴식 -->
-      <section id="screen-break" class="screen">
+      <section id="screen-break" class="screen" onclick="onCollabBgClick(event)">
         <div class="clean-container">
           <div
             style="
@@ -545,81 +545,48 @@
             style="display: none"
           ></div>
 
-          <div class="msg-action-area">
-            <div id="msg-prompt-card" class="msg-prompt-card">
-              <div class="msg-prompt-header">
-                <div class="msg-prompt-title" id="msg-card-title">
-                  응원 메시지
-                </div>
-                <button
-                  type="button"
-                  class="btn-text"
-                  id="btn-cancel-msg-composer"
-                  style="display: none; font-size: 13px"
-                  onclick="collapseMsgCard()"
-                >
-                  접기
-                </button>
+          <!-- 쉬는 시간: 세 사람 캐릭터. 친구를 누르면 응원 메시지를 남김 -->
+          <div class="break-room" id="break-room"></div>
+          <p class="break-room-hint" id="break-room-hint">응원 보내기를 눌러 친구에게 한마디 남겨 보세요</p>
+          <p class="break-room-hint" id="break-live-hint" hidden>화면 아무 곳이나 눌러 메모를 남기고 이야기해 보세요</p>
+
+          <div class="cheer-modal" id="cheer-modal" hidden onclick="if (event.target === this) closeCheerComposer()">
+          <div class="cheer-composer" id="cheer-composer" role="dialog" aria-modal="true" aria-labelledby="cheer-title">
+            <div class="cheer-composer-head">
+              <div>
+                <strong id="cheer-title">응원 메시지</strong>
+                <p class="cheer-desc">다음에 친구가 같은 세션 쉬는 시간이 되면 보여요</p>
               </div>
+              <button type="button" class="icon-x-btn" onclick="closeCheerComposer()" aria-label="닫기"><svg width="10" height="10" viewBox="0 0 10 10" fill="none" aria-hidden="true"><path d="M1.5 1.5l7 7M8.5 1.5l-7 7" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
+            </div>
+            <input type="text" id="my-break-msg-input" placeholder="한마디 입력" maxlength="40" />
+            <div class="cheer-draw-row">
+              <canvas id="shape-draw-canvas" width="280" height="160" aria-label="그림 그리기"></canvas>
+              <button type="button" class="btn-text cheer-clear" onclick="clearDrawPad()">지우기</button>
+            </div>
+            <button type="button" class="btn-main cheer-send" onclick="sendCheer()">보내기</button>
+          </div>
+          </div>
 
-              <div id="msg-card-expand-body" class="msg-card-expand-body">
-                <div class="msg-card-expand-inner">
-                  <input
-                    type="text"
-                    id="my-break-msg-input"
-                    placeholder="한마디 입력"
-                  />
-
-                  <div class="draw-pad-wrap">
-                    <canvas
-                      id="shape-draw-canvas"
-                      width="280"
-                      height="160"
-                    ></canvas>
-                    <div
-                      style="
-                        display: flex;
-                        justify-content: flex-end;
-                        width: 280px;
-                        margin-top: 4px;
-                      "
-                    >
-                      <button
-                        type="button"
-                        class="btn-text"
-                        style="font-size: 12px"
-                        onclick="clearDrawPad()"
-                      >
-                        지우기
-                      </button>
-                    </div>
+          <!-- 받은 응원 메시지: 한 개씩 팝업 -->
+          <div class="cheer-modal" id="cheer-view-modal" hidden onclick="if (event.target === this) closeCheerView()">
+            <div class="cheer-composer cheer-view" role="dialog" aria-modal="true" aria-labelledby="cheer-view-title">
+              <div class="cheer-composer-head">
+                <div class="cheer-view-from">
+                  <img class="cheer-view-char" id="cheer-view-char" alt="" />
+                  <div>
+                    <strong id="cheer-view-title">응원 메시지</strong>
+                    <p class="cheer-desc" id="cheer-view-count"></p>
                   </div>
                 </div>
+                <button type="button" class="icon-x-btn" onclick="closeCheerView()" aria-label="닫기"><svg width="10" height="10" viewBox="0 0 10 10" fill="none" aria-hidden="true"><path d="M1.5 1.5l7 7M8.5 1.5l-7 7" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
               </div>
-
-              <button
-                type="button"
-                class="btn-sub"
-                id="btn-msg-card-action"
-                onclick="toggleMsgCardAction()"
-              >
-                작성하기
-              </button>
-
-              <div
-                id="msg-saved-toast"
-                style="
-                  display: none;
-                  color: #10b981;
-                  font-size: 13px;
-                  font-weight: 700;
-                  text-align: center;
-                "
-              >
-                전송됨
-              </div>
+              <p class="cheer-view-msg" id="cheer-view-msg"></p>
+              <canvas class="cheer-view-drawing" id="cheer-view-drawing" width="560" height="320" hidden></canvas>
             </div>
           </div>
+
+          <div class="cheer-toast" id="msg-saved-toast" hidden>전송됨</div>
 
           <button
             type="button"
@@ -644,9 +611,7 @@
             "
           >
             <div id="return-step-blocks" class="step-blocks-wrap"></div>
-            <span class="personal-gate-badge" id="gate-step-badge"
-              >1단계 · 개인 루틴</span
-            >
+            <span class="personal-gate-badge" id="gate-step-badge" hidden></span>
           </div>
 
           <h2 class="screen-title" id="gate-heading" style="text-align: center">
@@ -1041,11 +1006,25 @@
             </div>
           </div>
 
+          <!-- [활동 모듈 F] 두뇌체조: 양손 숫자 맞추기 -->
+          <div
+            id="module-finger-count"
+            class="personal-gate-card gate-module finger-count-card"
+            style="display: none"
+          >
+            <p class="finger-count-guide">화면의 숫자만큼 양손 손가락을 펴 주세요. 5번 맞히면 통과!</p>
+            <div class="finger-count-target" id="finger-count-target"></div>
+            <div class="finger-count-progress" id="finger-count-progress">0 / 5 성공</div>
+          </div>
+
           <div
             id="live-gate-wait-banner"
             class="live-check-banner"
             style="display: none"
           ></div>
+          <button type="button" class="btn-sub btn-skip-wait" id="btn-skip-wait" hidden onclick="skipWaitingPartner()">
+            기다리지 않고 넘어가기
+          </button>
         </div>
       </section>
 
@@ -1106,51 +1085,17 @@
       <section id="screen-complete" class="screen">
         <div class="clean-container" style="text-align: center">
           <h2 class="screen-title">목표 완주</h2>
-          <p
-            style="color: var(--text-sub); font-size: 15px"
-            id="complete-summary"
-          >
-            순공시간 기록 완료
-          </p>
+          <p class="complete-summary" id="complete-summary">순공시간 기록 완료</p>
 
           <div class="free-break-card">
-            <div
-              style="
-                font-size: 13px;
-                font-weight: 700;
-                color: #6b7280;
-                margin-bottom: 4px;
-              "
-            >
-              자유 휴식
-            </div>
-            <div
-              class="timer-display"
-              style="font-size: 52px; color: #10b981"
-              id="free-break-live-timer"
-            >
-              30:00
-            </div>
-            <div
-              id="pause-history-log"
-              style="font-size: 13px; color: #4b5563; margin-top: 8px"
-            ></div>
+            <div class="free-break-label">자유 휴식</div>
+            <div class="timer-display free-break-timer" id="free-break-live-timer">30:00</div>
+            <div class="pause-history-log" id="pause-history-log"></div>
           </div>
 
-          <div
-            style="
-              display: flex;
-              gap: 12px;
-              justify-content: center;
-              margin-top: 12px;
-            "
-          >
-            <button type="button" class="btn-main" onclick="startSet()">
-              1세트 더 하기
-            </button>
-            <button type="button" class="btn-sub" onclick="goHome()">
-              홈으로
-            </button>
+          <div class="complete-actions">
+            <button type="button" class="btn-main" onclick="startSet()">1세트 더 하기</button>
+            <button type="button" class="btn-sub" onclick="goHome()">홈으로</button>
           </div>
         </div>
       </section>
@@ -1160,7 +1105,6 @@
         <div class="webcam-grid" id="webcam-grid">
           <div class="cam-tile">
             <div id="p5-holder"></div>
-            <span class="cam-tile-label" id="my-cam-tile-label">나</span>
           </div>
         </div>
 

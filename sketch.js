@@ -50,6 +50,8 @@ const MEMBERS = [
     bg: "#FFE4E4",
     cal: "#FF4D4D",
     routine: "stretch",
+    char: "assets/characters/hyojung.png",
+    ghostChar: "assets/characters/hyojung-ghost.png",
   },
   {
     id: 1,
@@ -61,6 +63,8 @@ const MEMBERS = [
     bg: "#E6F9DC",
     cal: "#00A826",
     routine: "shortcut",
+    char: "assets/characters/seungju.png",
+    ghostChar: "assets/characters/seungju-ghost.png",
   },
   {
     id: 2,
@@ -72,6 +76,8 @@ const MEMBERS = [
     bg: "#E4E6FF",
     cal: "#3238B6",
     routine: "vocab",
+    char: "assets/characters/wonyoung.png",
+    ghostChar: "assets/characters/wonyoung-ghost.png",
   },
 ];
 
@@ -232,7 +238,6 @@ let missCount = 0;
 
 let drawnPoints = [];
 let isDrawing = false;
-let isMsgExpanded = false;
 
 // 2단계 관문 상태
 let isRetryGate = false;
@@ -282,6 +287,8 @@ function connectPartyAsync() {
       shadows: structuredClone(DEFAULT_SHADOWS),
       calendar: structuredClone(DEFAULT_CALENDAR),
       calColors: Object.fromEntries(MEMBERS.map((m) => [m.id, m.cal])),
+      cheers: {},
+      profiles: {},
       lastSeen: structuredClone(DEFAULT_LAST_SEEN),
       vocab: structuredClone(DEFAULT_VOCAB),
       liveCheckTrigger: 0,
@@ -352,6 +359,7 @@ function setup() {
     tickTimers();
     if (state === "SETUP") updateEndTime();
     refreshCalendarColors(false);
+    refreshProfiles(false);
   });
 
   if (typeof ml5 !== "undefined") {
@@ -369,7 +377,7 @@ function renderMemberCards() {
     grid.innerHTML = MEMBERS.map(
       (m) => `
       <button type="button" class="account-card" id="account-card-${m.id}" onclick="pickAccount(${m.id})">
-        <span class="account-avatar" style="background:${m.color};"></span>
+        <span class="account-avatar" style="${avatarStyle(m)}"></span>
         <span class="account-name">${m.name}</span>
       </button>
     `,
@@ -380,7 +388,7 @@ function renderMemberCards() {
     row.innerHTML = MEMBERS.map(
       (m) => `
       <div class="profile-card" onclick="clickProfile(${m.id})">
-        <div class="avatar-circle" style="background:${m.color};">
+        <div class="avatar-circle" style="${avatarStyle(m)}">
           <span class="online-dot" id="online-dot-${m.id}"></span>
         </div>
         <div class="profile-name">${m.name}</div>
@@ -502,10 +510,145 @@ const TAB_ITEMS = [
   {
     key: "account",
     label: "계정",
-    action: "openAccountSelect()",
+    action: "openProfile()",
     icon: `<svg viewBox="0 0 48 48"><circle cx="24" cy="15" r="9" fill="#b2abff"/><path d="M7 41c0-9 7-15 17-15s17 6 17 15c0 2-1 3-3 3H10c-2 0-3-1-3-3z" fill="#9b93ff"/></svg>`,
   },
 ];
+
+// ==========================================
+// 집중 세션 (타이머 설정의 토글): 쉬는 시간 뒤 관문(루틴 · 두뇌체조) 건너뛰기
+// ==========================================
+let focusSession = false;
+
+function setFocusSession(on) {
+  focusSession = Boolean(on);
+}
+
+function skipGateForFocus() {
+  stopCam();
+  // 라이브 중이면 친구가 나를 기다리지 않도록 통과한 것으로 알림
+  if (my) my.brainGymPassed = true;
+  gatePassed = true;
+  resumeNextSession();
+}
+
+// ==========================================
+// 프로필: 사진 + 닉네임 (공유 상태로 친구들에게도 보임)
+// shared.profiles["id"] = { nickname, photo }
+// ==========================================
+MEMBERS.forEach((m) => (m.baseName = m.name));
+
+function getProfile(id) {
+  return shared?.profiles?.[String(id)] || {};
+}
+
+function avatarStyle(m) {
+  const photo = getProfile(m.id).photo;
+  return photo
+    ? `background:${m.color} url('${photo}') center / cover no-repeat;`
+    : `background:${m.color};`;
+}
+
+let lastProfilesKey = "";
+function refreshProfiles(force = true) {
+  const key = JSON.stringify(MEMBERS.map((m) => [getProfile(m.id).nickname || "", (getProfile(m.id).photo || "").length])) + myId;
+  if (!force && key === lastProfilesKey) return;
+  lastProfilesKey = key;
+  MEMBERS.forEach((m) => {
+    m.name = getProfile(m.id).nickname || m.baseName;
+  });
+  renderMemberCards();
+  const me = MEMBERS[myId];
+  const label = document.getElementById("current-user-label");
+  if (label && me) label.innerText = me.name;
+  const sw = document.getElementById("current-user-swatch");
+  if (sw && me) sw.style.cssText = avatarStyle(me);
+  if (state === "PROFILE") renderProfile();
+  if (state === "CALENDAR") renderCalendar();
+}
+
+function openProfile() {
+  stopCam();
+  partnerId = null;
+  state = "PROFILE";
+  renderProfile();
+  switchScreen("screen-profile");
+}
+
+function renderProfile() {
+  const me = MEMBERS[myId];
+  if (!me) return;
+  const photoEl = document.getElementById("profile-photo");
+  if (photoEl) photoEl.style.cssText = avatarStyle(me);
+  const reset = document.getElementById("profile-photo-reset");
+  if (reset) reset.hidden = !getProfile(myId).photo;
+  const inp = document.getElementById("profile-name-input");
+  if (inp && document.activeElement !== inp) inp.value = me.name;
+  onProfileNameInput();
+}
+
+function ensureMyProfile() {
+  if (!shared) return null;
+  if (!shared.profiles || typeof shared.profiles !== "object") shared.profiles = {};
+  const k = String(myId);
+  if (!shared.profiles[k]) shared.profiles[k] = {};
+  return shared.profiles[k];
+}
+
+function onProfileNameInput() {
+  const inp = document.getElementById("profile-name-input");
+  const btn = document.getElementById("profile-name-save");
+  if (!inp || !btn) return;
+  const v = inp.value.trim();
+  btn.disabled = !v || v === MEMBERS[myId].name;
+}
+
+function saveProfileName() {
+  const inp = document.getElementById("profile-name-input");
+  const v = inp.value.trim().slice(0, 8);
+  if (!v) return;
+  const p = ensureMyProfile();
+  if (p) p.nickname = v === MEMBERS[myId].baseName ? "" : v;
+  else MEMBERS[myId].name = v;
+  inp.blur();
+  refreshProfiles(true);
+  const help = document.getElementById("profile-name-help");
+  if (help) {
+    help.innerText = "저장했어요";
+    setTimeout(() => (help.innerText = "친구들에게 보이는 이름이에요 (최대 8자)"), 1600);
+  }
+}
+
+// 사진은 가운데를 정사각형으로 잘라 192px JPEG 로 줄여서 저장 (공유 데이터 용량을 작게)
+function onProfilePhotoPicked(input) {
+  const file = input.files?.[0];
+  input.value = "";
+  if (!file || !file.type.startsWith("image/")) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    const img = new Image();
+    img.onload = () => {
+      const S = 192;
+      const side = Math.min(img.width, img.height);
+      const cnv = document.createElement("canvas");
+      cnv.width = S;
+      cnv.height = S;
+      cnv.getContext("2d").drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, S, S);
+      const data = cnv.toDataURL("image/jpeg", 0.82);
+      const p = ensureMyProfile();
+      if (p) p.photo = data;
+      refreshProfiles(true);
+    };
+    img.src = reader.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+function resetProfilePhoto() {
+  const p = ensureMyProfile();
+  if (p) p.photo = "";
+  refreshProfiles(true);
+}
 
 function renderTabBars() {
   document.querySelectorAll(".tab-bar").forEach((bar) => {
@@ -540,6 +683,11 @@ function renderCamFrame() {
       drawKeypoints(hands.flatMap((h) => h.keypoints));
       checkFingerSwitch(hands);
     }
+  } else if (camMode === "FINGER_COUNT") {
+    if (hands.length > 0) {
+      drawKeypoints(hands.flatMap((h) => h.keypoints));
+      checkFingerCount(hands);
+    }
   } else if (poses.length > 0) {
     drawKeypoints(poses[0].keypoints.filter((k) => k.confidence > 0.3));
     checkBodyPose(poses[0]);
@@ -564,8 +712,8 @@ function startCam(mode, promptText) {
   badge.classList.add("on");
   badge.innerHTML = '<div class="dot"></div> 웹캠 ON';
 
-  document.getElementById("my-cam-tile-label").innerText =
-    `${MEMBERS[myId].name} (나)`;
+  // 두뇌체조 때는 카메라를 화면 가운데에 크게
+  document.getElementById("webcam-box").classList.toggle("is-center", mode === "FINGER_COUNT");
   // 카메라 화면은 공유하지 않음 (개인정보): 내 카메라 칸만 보여 줌
 
   const attachDetectors = () => {
@@ -573,7 +721,7 @@ function startCam(mode, promptText) {
     if (bodyPose && bodyPose.detectStop) bodyPose.detectStop();
     if (handPose && handPose.detectStop) handPose.detectStop();
 
-    const isHand = mode === "DUAL_TRACE" || mode === "FINGER_SWITCH";
+    const isHand = ["DUAL_TRACE", "FINGER_SWITCH", "FINGER_COUNT"].includes(mode);
     if (isHand) {
       if (!handPose && typeof ml5 !== "undefined" && ml5.handPose) {
         handPose = ml5.handPose({ maxHands: 2 }, () =>
@@ -708,6 +856,9 @@ function showCamError(msg) {
 }
 
 function stopCam() {
+  // 진행 중이던 불시검문 타이머도 같이 정리 (안 그러면 나중 화면에서 카메라를 꺼 버림)
+  clearTimeout(camTimer);
+  camReadyHandler = null;
   camMode = "OFF";
   noLoop();
   clearInterval(bgVisionTimer);
@@ -735,8 +886,13 @@ function checkBodyPose(pose) {
   const rSh = pose.keypoints.find((k) => k.name === "right_shoulder");
 
   if (camMode === "RANDOM_CHECK" && nose?.confidence > 0.4) {
-    faceDetected = true;
-    document.getElementById("cam-prompt").innerText = "착석 확인 완료";
+    if (!faceDetected) {
+      faceDetected = true;
+      document.getElementById("cam-prompt").innerText = "착석 확인 완료";
+      // 확인 문구를 잠깐 보여 준 뒤 검문 종료
+      clearTimeout(camTimer);
+      camTimer = setTimeout(finishCheck, 900);
+    }
     return;
   }
 
@@ -752,38 +908,61 @@ function checkBodyPose(pose) {
     const midX = (lSh.x + rSh.x) / 2;
     const midY = (lSh.y + rSh.y) / 2;
     const shW = Math.max(40, Math.abs(lSh.x - rSh.x));
+    // ① 고개를 옆으로 돌리기/밀기: 코가 어깨 가운데에서 얼마나 벗어났는지 (어깨너비 기준)
     const tilt = (midX - nose.x) / shW;
+    // ② 고개를 어깨 쪽으로 기울이기: 두 눈(없으면 두 귀)을 이은 선의 기울기(도)
+    const roll = getHeadRollDeg(pose);
+    // ③ 목을 세운 정도: 코가 어깨선보다 얼마나 위에 있는지 (어깨너비 기준)
     const lift = (midY - nose.y) / shW;
 
-    if (!stretchState.leftDone && tilt < -0.24) {
+    const leanLeft = tilt < -0.24 || roll > 14;
+    const leanRight = tilt > 0.24 || roll < -14;
+
+    if (!stretchState.leftDone && leanLeft) {
       stretchState.leftDone = true;
       document.getElementById("stretch-step-left").classList.add("done");
     }
-    if (stretchState.leftDone && !stretchState.rightDone && tilt > 0.24) {
+    if (stretchState.leftDone && !stretchState.rightDone && leanRight) {
       stretchState.rightDone = true;
       document.getElementById("stretch-step-right").classList.add("done");
     }
 
     const infoEl = document.getElementById("stretch-progress-text");
     if (!stretchState.leftDone) {
-      infoEl.innerText = "1단계: 고개 왼쪽 기울이기";
+      infoEl.innerText = "1단계: 고개를 왼쪽 어깨 쪽으로 기울이기";
     } else if (!stretchState.rightDone) {
-      infoEl.innerText = "2단계: 고개 오른쪽 기울이기";
-    } else if (Math.abs(tilt) < 0.16 && lift >= 0.56) {
-      stretchState.holdFrames++;
-      const pct = Math.min(
-        100,
-        Math.round((stretchState.holdFrames / 20) * 100),
-      );
-      infoEl.innerText = `3단계: 바른 자세 유지 (${pct}%)`;
-      if (stretchState.holdFrames >= 20) {
+      infoEl.innerText = "2단계: 고개를 오른쪽 어깨 쪽으로 기울이기";
+    } else if (stretchState.postureAt) {
+      // 바른 자세가 한 번 인식되면 5초 뒤 통과
+      const left = Math.max(0, 5 - Math.floor((Date.now() - stretchState.postureAt) / 1000));
+      infoEl.innerText = `3단계: 바른 자세 확인! ${left}초 후 통과`;
+      if (Date.now() - stretchState.postureAt >= 5000 && !stretchState.passed) {
+        stretchState.passed = true;
         document.getElementById("stretch-step-posture").classList.add("done");
         finishCurrentModule();
       }
+    } else if (Math.abs(tilt) < 0.18 && (roll === null || Math.abs(roll) < 10) && lift >= 0.42) {
+      stretchState.postureAt = Date.now();
+      infoEl.innerText = "3단계: 바른 자세 확인! 5초 후 통과";
     } else {
-      infoEl.innerText = "3단계: 정면 응시 및 목 세우기";
+      infoEl.innerText = "3단계: 정면을 보고 목을 곧게 세우기";
     }
   }
+}
+
+// 두 눈(신뢰도가 낮으면 두 귀)을 이은 선의 기울기. 사용자의 왼쪽 어깨로 기울이면 +, 오른쪽이면 −
+function getHeadRollDeg(pose) {
+  const kp = (name) => pose.keypoints.find((k) => k.name === name);
+  let l = kp("left_eye");
+  let r = kp("right_eye");
+  if (!(l?.confidence > 0.3 && r?.confidence > 0.3)) {
+    l = kp("left_ear");
+    r = kp("right_ear");
+    if (!(l?.confidence > 0.3 && r?.confidence > 0.3)) return null;
+  }
+  const dx = Math.abs(l.x - r.x);
+  if (dx < 4) return null;
+  return (Math.atan2(l.y - r.y, dx) * 180) / Math.PI;
 }
 
 // 도형 좌표(280 x 160 그림판 기준)를 비율 그대로 box 안에 맞춰 넣음 (가로/세로로 늘어나지 않게)
@@ -948,11 +1127,80 @@ function checkFingerSwitch(detected) {
   }
 }
 
+// ------------------------------------------
+// 두뇌체조: 화면에 뜬 숫자만큼 양손 손가락 펴기 (빠르게 3번 성공하면 통과)
+// ------------------------------------------
+const FINGER_ROUNDS = 5;
+const FINGER_HOLD_FRAMES = 6;
+let fingerCountState = { round: 0, target: [1, 1], holdFrames: 0, startedAt: 0 };
+
+function countExtendedFingers(hand) {
+  const k = hand.keypoints;
+  const wrist = k[0];
+  const scale = Math.max(25, dist(wrist.x, wrist.y, k[9].x, k[9].y));
+  // 손가락 끝이 손목에서 둘째 마디보다 충분히 멀면 편 것으로 봄 (손 방향과 상관없이)
+  const far = (tip, pip) =>
+    dist(wrist.x, wrist.y, k[tip].x, k[tip].y) > dist(wrist.x, wrist.y, k[pip].x, k[pip].y) + scale * 0.18;
+  let n = 0;
+  if (far(8, 6)) n++;
+  if (far(12, 10)) n++;
+  if (far(16, 14)) n++;
+  if (far(20, 18)) n++;
+  // 엄지: 끝이 새끼손가락 뿌리에서 멀리 벌어져 있으면 편 것
+  if (dist(k[4].x, k[4].y, k[17].x, k[17].y) > scale * 1.0) n++;
+  return n;
+}
+
+function nextFingerTarget() {
+  let t;
+  do {
+    t = [1 + Math.floor(Math.random() * 5), 1 + Math.floor(Math.random() * 5)];
+  } while (t[0] === fingerCountState.target[0] && t[1] === fingerCountState.target[1]);
+  fingerCountState.target = t;
+  fingerCountState.holdFrames = 0;
+  renderFingerTarget();
+}
+
+function renderFingerTarget() {
+  const [l, r] = fingerCountState.target;
+  const el = document.getElementById("finger-count-target");
+  if (el) el.innerHTML = `<span>왼손 <b>${l}</b></span><span>오른손 <b>${r}</b></span>`;
+  const prog = document.getElementById("finger-count-progress");
+  if (prog) prog.innerText = `${fingerCountState.round} / ${FINGER_ROUNDS} 성공`;
+  const prompt = document.getElementById("cam-prompt");
+  if (prompt && camMode === "FINGER_COUNT") prompt.innerText = `왼손 ${l} · 오른손 ${r}`;
+}
+
+function checkFingerCount(detected) {
+  if (gatePassed || detected.length < 2) return;
+  // 화면(좌우 반전) 기준 왼쪽 손 = 내 왼손
+  const sorted = [...detected].sort((a, b) => (width - a.keypoints[0].x) - (width - b.keypoints[0].x));
+  const l = countExtendedFingers(sorted[0]);
+  const r = countExtendedFingers(sorted[sorted.length - 1]);
+  const [tl, tr] = fingerCountState.target;
+  if (l === tl && r === tr) {
+    fingerCountState.holdFrames++;
+    if (fingerCountState.holdFrames >= FINGER_HOLD_FRAMES) {
+      fingerCountState.round++;
+      if (fingerCountState.round >= FINGER_ROUNDS) {
+        const sec = ((Date.now() - fingerCountState.startedAt) / 1000).toFixed(1);
+        const prog = document.getElementById("finger-count-progress");
+        if (prog) prog.innerText = `통과! ${sec}초 걸렸어요`;
+        finishCurrentModule();
+      } else {
+        nextFingerTarget();
+      }
+    }
+  } else {
+    fingerCountState.holdFrames = Math.max(0, fingerCountState.holdFrames - 1);
+  }
+}
+
 function forcePassCam() {
   if (camMode === "RANDOM_CHECK") {
     faceDetected = true;
     finishCheck();
-  } else if (["STRETCH", "DUAL_TRACE", "FINGER_SWITCH"].includes(camMode)) {
+  } else if (["STRETCH", "DUAL_TRACE", "FINGER_SWITCH", "FINGER_COUNT"].includes(camMode)) {
     finishCurrentModule();
   }
 }
@@ -986,13 +1234,8 @@ function completeRoutine() {
   stopCam();
   gatePhase = "BRAIN_GYM";
 
-  const myRoutine = MEMBERS[myId].routine;
-  const gymPool = ["DUAL_TRACE", "FINGER_SWITCH", "STRETCH"].filter(
-    (type) => type.toLowerCase() !== myRoutine,
-  );
-  const nextGym = gymPool[Math.floor(Math.random() * gymPool.length)];
-
-  launchActivityModule(nextGym, "BRAIN_GYM");
+  // 두뇌체조는 양손 손가락 숫자 맞추기로 통일
+  launchActivityModule("FINGER_COUNT", "BRAIN_GYM");
 }
 
 function launchActivityModule(type, phase) {
@@ -1005,22 +1248,15 @@ function launchActivityModule(type, phase) {
   const badge = document.getElementById("gate-step-badge");
   const heading = document.getElementById("gate-heading");
 
-  if (phase === "ROUTINE") {
-    badge.innerText = `1단계 · ${me.name} 루틴`;
-    badge.style.background = me.bg;
-    badge.style.color = me.color;
-  } else {
-    badge.innerText = `2단계 · 두뇌체조`;
-    badge.style.background = "#EEF2FF";
-    badge.style.color = "#3238B6";
-  }
+  // 관문 위쪽의 "1단계 · ○○ 루틴" 표시는 쓰지 않음
+  if (badge) badge.hidden = true;
 
   const mode = type.toUpperCase();
 
   if (mode === "STRETCH") {
     heading.innerText = "목 스트레칭 & 자세 점검";
     document.getElementById("module-stretch").style.display = "flex";
-    stretchState = { leftDone: false, rightDone: false, holdFrames: 0 };
+    stretchState = { leftDone: false, rightDone: false, holdFrames: 0, postureAt: 0, passed: false };
     ["left", "right", "posture"].forEach((k) =>
       document.getElementById(`stretch-step-${k}`).classList.remove("done"),
     );
@@ -1057,6 +1293,12 @@ function launchActivityModule(type, phase) {
     document.getElementById("finger-switch-progress").innerText =
       "1단계 손모양 인식 대기 중...";
     startCam("FINGER_SWITCH", "그림의 손모양을 따라 해주세요");
+  } else if (mode === "FINGER_COUNT") {
+    heading.innerText = "두뇌체조 · 양손 숫자 맞추기";
+    document.getElementById("module-finger-count").style.display = "flex";
+    fingerCountState = { round: 0, target: [0, 0], holdFrames: 0, startedAt: Date.now() };
+    startCam("FINGER_COUNT", "");
+    nextFingerTarget();
   }
 }
 
@@ -1251,9 +1493,18 @@ function passGate() {
   if (partnerId === null) {
     resumeNextSession();
   } else {
+    // 내가 먼저 끝나면 카메라를 끄고 친구를 기다림
+    stopCam();
+    document.querySelectorAll(".gate-module").forEach((el) => (el.style.display = "none"));
     const banner = document.getElementById("live-gate-wait-banner");
     banner.style.display = "block";
-    banner.innerText = `${MEMBERS[partnerId].name} 대기 중...`;
+    banner.innerText = `${withObject(MEMBERS[partnerId].name)} 기다리는 중...`;
+    // 30초가 지나도 친구가 끝내지 않으면 '기다리지 않고 넘어가기' 버튼
+    clearTimeout(gateWaitTimer);
+    document.getElementById("btn-skip-wait").hidden = true;
+    gateWaitTimer = setTimeout(() => {
+      if (state === "RETURN" && gatePassed) document.getElementById("btn-skip-wait").hidden = false;
+    }, 30000);
     syncGateStatus();
   }
 }
@@ -1272,7 +1523,18 @@ function syncGateStatus() {
   if (gatePassed && partnerDone) resumeNextSession();
 }
 
+let gateWaitTimer = null;
+
+function skipWaitingPartner() {
+  if (state !== "RETURN") return;
+  document.getElementById("live-gate-wait-banner").style.display = "none";
+  resumeNextSession();
+}
+
 function resumeNextSession() {
+  clearTimeout(gateWaitTimer);
+  const skipBtn = document.getElementById("btn-skip-wait");
+  if (skipBtn) skipBtn.hidden = true;
   document
     .querySelectorAll("#webcam-box .cam-tile")
     .forEach((t) => t.classList.remove("passed"));
@@ -1295,7 +1557,7 @@ function selectAccount(id) {
 
   const me = MEMBERS[id];
   document.getElementById("current-user-label").innerText = me.name;
-  document.getElementById("current-user-swatch").style.background = me.color;
+  document.getElementById("current-user-swatch").style.cssText = avatarStyle(me);
   renderHomeFocus();
 
   const vocabBtn = document.getElementById("btn-open-vocab");
@@ -1752,6 +2014,8 @@ function startStudy() {
 
 function openSetup() {
   state = "SETUP";
+  // 타이머 설정 화면에서는 최근(10분 안) 메모만
+  collabSince = Date.now() - 10 * 60 * 1000;
   document.getElementById("figma-comment-input-box").style.display = "none";
   document.getElementById("figma-active-pin").style.display = "none";
   if (partnerId !== null && typeof shared?.liveSharedSessions === "number") {
@@ -1833,9 +2097,13 @@ function updateEndTime() {
   }
 }
 
+function isCollabState() {
+  return (state === "SETUP" || state === "BREAK") && partnerId !== null;
+}
+
 function initCursorTrack() {
   window.addEventListener("mousemove", (e) => {
-    if (state === "SETUP" && partnerId !== null) {
+    if (isCollabState()) {
       cursorPos = {
         x: Math.round((e.clientX / window.innerWidth) * 1000) / 10,
         y: Math.round((e.clientY / window.innerHeight) * 1000) / 10,
@@ -1844,8 +2112,11 @@ function initCursorTrack() {
   });
 }
 
-function onSetupBgClick(e) {
-  if (state !== "SETUP" || partnerId === null) return;
+// 라이브 중 타이머 설정 · 쉬는 시간: 빈 곳을 누르면 메모 입력
+function onCollabBgClick(e) {
+  if (!isCollabState()) return;
+  if (e.target.closest?.("button, input, canvas, a, .figma-comment-input-box, .cheer-modal, .demo-dock"))
+    return;
   const box = document.getElementById("figma-comment-input-box");
   const inp = document.getElementById("figma-comment-input");
   pinPos = {
@@ -1856,6 +2127,7 @@ function onSetupBgClick(e) {
   box.style.top = `${pinPos.y}%`;
   box.style.display = "flex";
   inp.value = "";
+  togglePinDraw(false);
   setTimeout(() => inp.focus(), 10);
 }
 
@@ -1867,13 +2139,29 @@ function onPinInputKey(e) {
     document.getElementById("figma-comment-input-box").style.display = "none";
 }
 
+function togglePinDraw(force) {
+  const wrap = document.getElementById("pin-draw-wrap");
+  const btn = document.getElementById("pin-draw-toggle");
+  const open = typeof force === "boolean" ? force : wrap.hidden;
+  wrap.hidden = !open;
+  btn.setAttribute("aria-pressed", String(open));
+  if (!open) pinPad.clear();
+  // 그림 칸이 열리면 화면 아래로 넘치지 않게 위로 올림
+  const box = document.getElementById("figma-comment-input-box");
+  if (open && pinPos.y > 55) box.style.top = "55%";
+}
+
 function submitPin() {
   const text = document.getElementById("figma-comment-input").value.trim();
+  const strokes = pinPad.strokes.map(simplifyStroke).filter((st) => st.length >= 1);
   document.getElementById("figma-comment-input-box").style.display = "none";
-  if (!text) return;
+  togglePinDraw(false);
+  if (!text && !strokes.length) return;
   const pin = {
     id: Date.now(),
     senderId: myId,
+    screen: state,
+    strokes,
     text,
     xPct: pinPos.x,
     yPct: pinPos.y,
@@ -1888,7 +2176,12 @@ function renderPin(pin) {
   const el = document.getElementById("figma-active-pin");
   document.getElementById("figma-pin-author").innerText = sender.name;
   document.getElementById("figma-pin-author").style.background = sender.color;
-  document.getElementById("figma-pin-text").innerText = pin.text;
+  document.getElementById("figma-pin-text").innerText = pin.text || "";
+  const pinCnv = document.getElementById("figma-pin-drawing");
+  if (pinCnv) {
+    pinCnv.hidden = !pin.strokes?.length;
+    if (pin.strokes?.length) drawStrokes(pinCnv, pin.strokes);
+  }
   el.style.left = `${pin.xPct}%`;
   el.style.top = `${pin.yPct}%`;
   el.style.display = "inline-flex";
@@ -1903,7 +2196,7 @@ function syncSetupCollab() {
     ? guests.find((g) => g.memberId === partnerId)
     : null;
 
-  if (guest?.activeState === "SETUP") {
+  if (guest?.activeState === state) {
     cursorEl.style.display = "flex";
     cursorEl.style.color = partner.color;
     nameEl.style.background = partner.color;
@@ -1922,10 +2215,12 @@ function syncSetupCollab() {
     cursorEl.style.display = "none";
   }
 
-  if (shared?.liveSetupPin && shared.liveSetupPin.id !== lastPinId) {
-    lastPinId = shared.liveSetupPin.id;
-    renderPin(shared.liveSetupPin);
+  const pin = shared?.liveSetupPin;
+  if (pin && pin.id !== lastPinId && (pin.screen || "SETUP") === state && pin.id >= collabSince) {
+    lastPinId = pin.id;
+    renderPin(pin);
   }
+  if (state !== "SETUP") return;
   if (
     typeof shared?.liveSharedSessions === "number" &&
     shared.liveSharedSessions !== totalSessions
@@ -1939,7 +2234,13 @@ function syncSetupCollab() {
 // ==========================================
 // 9. 집중 세션 & 일시정지(가로선 마커) & 불시검문
 // ==========================================
+let collabSince = 0; // 이 시각 이후에 남긴 메모만 보여 줌
+
 function startSet() {
+  // 시작하기를 누르면 지난 라이브 메모는 지움 (나중에 다른 사람들이 라이브할 때 안 보이게)
+  if (shared && shared.liveSetupPin) shared.liveSetupPin = null;
+  collabSince = Date.now();
+  document.getElementById("figma-active-pin").style.display = "none";
   currentSession = 1;
   freeBreakLeft = FREE_BREAK_SEC;
   totalWorkSec = 0;
@@ -1980,16 +2281,45 @@ function startWork() {
   updateWorkBadges();
 }
 
+// 고스트(친구의 지난 공부 기록)는 하루(24시간)가 지나면 스터디룸에서 사라짐
+const GHOST_MAX_MIN = 24 * 60;
+
+// 고스트 기록이 몇 분 전 것인지 (저장 시각이 없으면 마지막 접속 시각으로 대신)
+function ghostAgeMin(id) {
+  const savedAt = getShadows()[id]?.savedAt;
+  if (typeof savedAt === "number") return (Date.now() - savedAt) / 60000;
+  const seen = shared?.lastSeen?.[id] || DEFAULT_LAST_SEEN[id];
+  const m = /^(\d{2})\/(\d{2}) (\d{2}):(\d{2})$/.exec(seen || "");
+  if (!m) return Infinity;
+  const now = new Date();
+  let t = new Date(now.getFullYear(), +m[1] - 1, +m[2], +m[3], +m[4]);
+  if (t > now) t = new Date(now.getFullYear() - 1, +m[1] - 1, +m[2], +m[3], +m[4]);
+  return (now - t) / 60000;
+}
+
+function fmtAgo(min) {
+  if (min < 1) return "방금 전";
+  if (min < 60) return `${Math.floor(min)}분 전`;
+  if (min < 1440) return `${Math.floor(min / 60)}시간 전`;
+  return `${Math.floor(min / 1440)}일 전`;
+}
+
+// 스터디룸에 앉는 사람: 나 + (같이 접속한 친구) 또는 (하루 안에 기록을 남긴 친구 고스트)
+function getStudyRoomMembers() {
+  if (partnerId !== null)
+    return MEMBERS.filter((m) => m.id === myId || m.id === partnerId);
+  return MEMBERS.filter(
+    (m) => m.id === myId || ghostAgeMin(m.id) < GHOST_MAX_MIN,
+  );
+}
+
 function renderStudyRoom() {
   const stage = document.getElementById("study-room-stage");
   if (!stage) return;
-  const shadows = getShadows();
-  const isLive = partnerId !== null;
-  stage.classList.toggle("two-seats", isLive);
+  const visible = getStudyRoomMembers();
+  stage.dataset.seats = String(visible.length);
+  stage.classList.toggle("two-seats", visible.length === 2);
 
-  const visible = isLive
-    ? MEMBERS.filter((m) => m.id === myId || m.id === partnerId)
-    : MEMBERS;
   stage.innerHTML = visible
     .map((m) => {
       const isMe = m.id === myId;
@@ -1997,22 +2327,15 @@ function renderStudyRoom() {
       const fillBg = isGhost
         ? "linear-gradient(180deg, #C4B5FD 0%, #8B5CF6 100%)"
         : m.color;
-      const label = isMe
-        ? `${m.name} (나 · ${m.city})`
-        : isGhost
-          ? `${shadows[m.id]?.dateLabel || "11/22"} ${m.name} (${m.city})`
-          : `${m.name} (${m.city})`;
+      // 이름은 표시하지 않고, 고스트만 몇 시간 전 기록인지 표시
+      const label = isGhost ? fmtAgo(ghostAgeMin(m.id)) : "";
 
       return `
       <div class="room-seat-card ${isGhost ? "is-ghost" : "is-live"}" id="seat-card-${m.id}" style="--char-accent:${m.color};">
         <div class="speech-bubble" id="speech-bubble-${m.id}">${withSubject(m.name)} 공부하는 중...</div>
         <div class="seat-main-row">
           <div class="char-desk-unit">
-            <div class="char-figure">
-              <div class="char-head"><div class="char-hair-cap"></div><div class="char-eyes"><i></i><i></i></div></div>
-              <div class="char-torso"></div>
-            </div>
-            <div class="char-desk-3d"><div class="desk-laptop"></div><div class="desk-top-surface"></div><div class="desk-front-panel"></div></div>
+            <img class="char-img" src="${isGhost ? m.ghostChar : m.char}" alt="${m.name} 캐릭터" draggable="false" />
           </div>
           <div class="vertical-gauge-track" id="v-gauge-track-${m.id}">
             <div class="vertical-gauge-fill" id="v-gauge-fill-${m.id}" style="background:${fillBg};"></div>
@@ -2027,6 +2350,11 @@ function renderStudyRoom() {
 
 function tickTimers() {
   const now = Date.now();
+  // 화면을 벗어나 있는 동안(다른 앱/탭으로 이동, 화면 꺼짐)은 집중·휴식 타이머를 멈춤
+  if (document.hidden && (state === "WORK" || state === "BREAK")) {
+    lastWallTime = now;
+    return;
+  }
   const realSec = Math.floor((now - lastWallTime) / 1000);
   if (realSec < 1) return;
   lastWallTime += realSec * 1000;
@@ -2076,7 +2404,10 @@ function tickTimers() {
     document.getElementById("break-timer").innerText = fmtTime(timeLeft);
     if (timeLeft <= 0) {
       closeMsgPopup();
-      getYellowCards() >= 2 ? enterGate(true) : enterGate(false);
+      closeCheerComposer();
+      if (getYellowCards() >= 2) enterGate(true);
+      else if (focusSession) skipGateForFocus();
+      else enterGate(false);
     }
   } else if (state === "COMPLETE" || state === "LIVE_LOBBY") {
     if (freeBreakLeft > 0)
@@ -2090,13 +2421,19 @@ function tickTimers() {
   }
 }
 
+// 가로 게이지 채움 폭: 아주 조금 찼을 때도 양 끝이 같은 둥근 모양이 되도록 최소 폭 = 게이지 높이
+function gaugeWidth(pct) {
+  const p = Math.max(0, Math.min(100, pct));
+  return p > 0 ? `max(var(--gauge-h), ${p}%)` : "0";
+}
+
 function addTrackDot(memberId, pct, color, title, customId = "") {
   const track = document.getElementById(`v-gauge-track-${memberId}`);
   if (!track) return;
   const dot = document.createElement("div");
   if (customId) dot.id = customId;
   dot.className = "vertical-check-dot";
-  dot.style.bottom = `${Math.min(96, Math.max(4, pct))}%`;
+  dot.style.left = `${Math.min(96, Math.max(4, pct))}%`;
   dot.style.background = color;
   dot.title = title;
   track.appendChild(dot);
@@ -2107,7 +2444,7 @@ function addPauseLine(memberId, pct, title) {
   if (!track) return;
   const line = document.createElement("div");
   line.className = "vertical-pause-line";
-  line.style.bottom = `${Math.min(96, Math.max(4, pct))}%`;
+  line.style.left = `${Math.min(96, Math.max(4, pct))}%`;
   line.title = title;
   track.appendChild(line);
 }
@@ -2125,6 +2462,7 @@ function pauseWork() {
   document.getElementById("pause-reason-input").style.display = "block";
   document.getElementById("pause-reason-input").value = "";
   document.getElementById("paused-elapsed-sec").innerText = "0";
+  setTimeout(() => document.getElementById("pause-reason-input")?.focus(), 30);
 
   addPauseLine(
     myId,
@@ -2193,45 +2531,54 @@ function startCheck(fromPartner = false) {
     shared.liveCheckTrigger = lastTriggerId;
   }
 
+  checkMissRecorded = false;
   startCam("RANDOM_CHECK", `불시 검문 (${checksDone + 1}/3)`);
   clearTimeout(camTimer);
-  // 휴대폰은 카메라가 켜지고 인식 모델이 돌기까지 몇 초 걸림
-  // → 첫 인식 결과가 나온 순간부터 4초를 셈 (그래도 안 켜지면 15초 뒤 종료)
-  camTimer = setTimeout(finishCheck, 15000);
+  // 검문은 얼굴이 확인될 때까지 계속됨 (시간이 지났다고 카메라를 끄지 않음)
+  // 대신 인식이 시작되고 10초 안에 자리에 없으면 '집중 실패'로 한 번 기록해 둠
   onCamReady(() => {
     clearTimeout(camTimer);
-    camTimer = setTimeout(finishCheck, 4000);
+    camTimer = setTimeout(() => {
+      if (camMode === "RANDOM_CHECK" && !faceDetected) {
+        recordCheckResult(false);
+        const prompt = document.getElementById("cam-prompt");
+        if (prompt) prompt.innerText = "자리를 비웠어요 · 돌아오면 검문이 끝나요";
+      }
+    }, 10000);
   });
+}
+
+let checkMissRecorded = false; // 이번 검문에서 이미 실패로 기록했는지
+
+function recordCheckResult(passed) {
+  checksDone++;
+  if (my) my.lastCheckPassed = passed;
+  const pct = ((activeWorkSec - timeLeft) / activeWorkSec) * 100;
+  if (passed) {
+    sessionEvents.push({ pct: Math.round(pct), type: "PASS", label: "불시 검문 통과" });
+    addTrackDot(myId, pct, "#10B981", "불시 검문 통과");
+  } else {
+    checkMissRecorded = true;
+    missCount++;
+    sessionEvents.push({ pct: Math.round(pct), type: "MISS", label: "불시 검문 이탈" });
+    addTrackDot(myId, pct, "#FF4D4D", "불시 검문 이탈");
+  }
+  updateWorkBadges();
 }
 
 function triggerCheckNow() {
   if (state === "WORK" && checksDone < 3 && !isPaused) startCheck(false);
 }
 
+// 얼굴이 확인되면(또는 패스 버튼) 검문을 끝냄
 function finishCheck() {
   clearTimeout(camTimer);
+  // 불시검문 중이 아닐 때 늦게 도착한 호출은 무시 (관문 카메라를 끄거나 실패로 세지 않게)
+  if (camMode !== "RANDOM_CHECK") return;
   stopCam();
-  checksDone++;
-  if (my) my.lastCheckPassed = faceDetected;
-
-  const pct = ((activeWorkSec - timeLeft) / activeWorkSec) * 100;
-  if (faceDetected) {
-    sessionEvents.push({
-      pct: Math.round(pct),
-      type: "PASS",
-      label: "불시 검문 통과",
-    });
-    addTrackDot(myId, pct, "#10B981", "불시 검문 통과");
-  } else {
-    missCount++;
-    sessionEvents.push({
-      pct: Math.round(pct),
-      type: "MISS",
-      label: "불시 검문 이탈",
-    });
-    addTrackDot(myId, pct, "#FF4D4D", "불시 검문 이탈");
-  }
-  updateWorkBadges();
+  // 10초 안에 안 돌아와서 이미 실패로 기록했다면 다시 세지 않음
+  if (!checkMissRecorded) recordCheckResult(true);
+  const passedNow = !checkMissRecorded;
 
   if (partnerId !== null) {
     const partner = MEMBERS[partnerId];
@@ -2244,7 +2591,7 @@ function finishCheck() {
         typeof guest?.lastCheckPassed === "boolean"
           ? guest.lastCheckPassed
           : true;
-      banner.innerText = `검문 결과 — 나: ${faceDetected ? "성공" : "실패"} · ${partner.name}: ${partnerOk ? "성공" : "실패"}`;
+      banner.innerText = `검문 결과 — 나: ${passedNow ? "성공" : "실패"} · ${partner.name}: ${partnerOk ? "성공" : "실패"}`;
       banner.style.display = "block";
     }, 500);
   }
@@ -2258,7 +2605,9 @@ function openBreak() {
   stopCam();
   switchScreen("screen-break");
   renderStepBlocks("break-step-blocks", "BREAK");
-  collapseMsgCard(true);
+  closeCheerComposer();
+  const toast = document.getElementById("msg-saved-toast");
+  if (toast) toast.hidden = true;
 
   const cards = getYellowCards();
   const vBox = document.getElementById("verdict-box");
@@ -2267,146 +2616,309 @@ function openBreak() {
   rBtn.style.display = cards >= 2 ? "block" : "none";
   if (cards >= 2) vBox.innerText = `레드카드 (옐로카드 ${cards}장)`;
 
-  if (partnerId === null) {
-    const shadows = getShadows();
-    const other = MEMBERS.find(
-      (m) => m.id !== myId && shadows[m.id]?.breaks?.[currentSession - 1]?.msg,
-    );
-    if (other) {
-      document.getElementById("popup-msg-sender").innerText = other.name;
-      document.getElementById("popup-msg-content").innerText =
-        shadows[other.id].breaks[currentSession - 1].msg;
-      document.getElementById("friend-msg-popup").style.display = "flex";
-    }
-  }
+  // 혼자(고스트와) 공부할 때만 지난번에 받은 응원을 보여 줌. 라이브 중엔 아껴 둠
+  breakInbox = partnerId === null ? takeCheersForMe(currentSession) : [];
+  cheersSentThisBreak = new Set();
+  cheerViewIdx = 0;
+  renderBreakRoom();
+  showNextCheer();
 
   timeLeft = BREAK_SEC;
   lastWallTime = Date.now();
   document.getElementById("break-timer").innerText = fmtTime(timeLeft);
 }
 
+// ------------------------------------------
+// 응원 메시지: 내가 n세션 쉬는 시간에 친구에게 쓰면,
+// 그 친구가 다음에 공부할 때 n세션 쉬는 시간에 보임 (보고 나면 지워짐)
+// shared.cheers["받는사람 id"]["세션 번호"] = [{ from, msg, shape, at }]
+// ------------------------------------------
+let breakInbox = [];
+let cheerTargetId = null;
+let cheersSentThisBreak = new Set(); // 쉬는 시간마다 친구 한 명에게 한 번만
+
+// 보낸 사람마다 가장 최근 1개만 남기고, 받은 메시지는 보여 준 뒤 지움
+function latestPerSender(list) {
+  const byFrom = new Map();
+  list.forEach((c) => {
+    const prev = byFrom.get(c.from);
+    if (!prev || (c.at || 0) >= (prev.at || 0)) byFrom.set(c.from, c);
+  });
+  return [...byFrom.values()];
+}
+
+function takeCheersForMe(sessionNo) {
+  const box = shared?.cheers?.[String(myId)];
+  const list = box?.[String(sessionNo)];
+  if (!Array.isArray(list) || !list.length) return [];
+  const copy = latestPerSender(JSON.parse(JSON.stringify(list)));
+  delete box[String(sessionNo)];
+  return copy;
+}
+
+function getMissCount(id) {
+  if (id === myId) return missCount;
+  const events = getShadows()[id]?.events || [];
+  return events.filter((ev) => ev.type === "MISS").length;
+}
+
+function renderBreakRoom() {
+  const room = document.getElementById("break-room");
+  if (!room) return;
+  const isLive = partnerId !== null;
+  // 라이브 중에는 같이 참여한 사람만 표시
+  const seats = isLive ? MEMBERS.filter((m) => m.id === myId || m.id === partnerId) : MEMBERS;
+  room.dataset.seats = String(seats.length);
+  room.innerHTML = seats.map((m) => {
+    const isMe = m.id === myId;
+    const misses = getMissCount(m.id);
+    const status = misses > 0 ? `집중 ${misses}회 실패!` : "모두 통과";
+    const bubble = "";
+    const sent = cheersSentThisBreak.has(m.id);
+    const cta = isLive
+      ? ""
+      : isMe
+      ? `<span class="break-cta-space" aria-hidden="true"></span>`
+      : `<button type="button" class="break-cta" ${sent ? "disabled" : ""} onclick="openCheerComposer(${m.id})" aria-label="${m.name}에게 응원 메시지 쓰기">${sent ? "보냈어요" : "응원 보내기"}</button>`;
+    return `
+      <div class="break-col">
+        <div class="break-seat ${isMe ? "is-me" : "is-friend"} ${cheerTargetId === m.id ? "is-selected" : ""}">
+          <img class="break-char" src="${m.char}" alt="${m.name} 캐릭터" draggable="false" />
+          <span class="break-status ${misses > 0 ? "is-miss" : ""}">${status}</span>
+          ${bubble}
+        </div>
+        ${cta}
+      </div>`;
+  }).join("");
+
+  const hint = document.getElementById("break-room-hint");
+  if (hint) hint.hidden = isLive || cheerTargetId !== null;
+  const liveHint = document.getElementById("break-live-hint");
+  if (liveHint) liveHint.hidden = !isLive;
+}
+
+// 받은 응원 메시지를 한 개씩 모달로
+let cheerViewIdx = 0;
+
+function showNextCheer() {
+  const modal = document.getElementById("cheer-view-modal");
+  if (!modal) return;
+  const c = breakInbox[cheerViewIdx];
+  if (!c) {
+    modal.hidden = true;
+    return;
+  }
+  const from = MEMBERS[c.from];
+  document.getElementById("cheer-view-char").src = from?.char || "";
+  document.getElementById("cheer-view-title").innerText = `${from?.name || "친구"}의 응원 메시지`;
+  document.getElementById("cheer-view-count").innerText =
+    breakInbox.length > 1 ? `${cheerViewIdx + 1} / ${breakInbox.length}` : "지난번 같은 세션 쉬는 시간에 남겼어요";
+  document.getElementById("cheer-view-msg").innerText = c.msg || "";
+  const cnv = document.getElementById("cheer-view-drawing");
+  const strokes = c.strokes || (c.shape?.length ? [c.shape] : []);
+  cnv.hidden = !strokes.length;
+  if (strokes.length) drawStrokes(cnv, strokes);
+  modal.hidden = false;
+}
+
+function closeCheerView() {
+  cheerViewIdx++;
+  showNextCheer();
+}
+
+function drawShapeThumb(cnv, pts) {
+  const ctx = cnv.getContext("2d");
+  ctx.clearRect(0, 0, cnv.width, cnv.height);
+  const box = { x: 4, y: 4, w: cnv.width - 8, h: cnv.height - 8 };
+  ctx.beginPath();
+  pts.forEach((pt, i) => {
+    const { x, y } = fitShapePoint(pt, box);
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  });
+  ctx.strokeStyle = "#3238B6";
+  ctx.lineWidth = 2;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  ctx.stroke();
+}
+
+function escapeHtml(str) {
+  return String(str).replace(/[&<>"']/g, (c) =>
+    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c],
+  );
+}
+
+function openCheerComposer(id) {
+  if (cheersSentThisBreak.has(id)) return;
+  cheerTargetId = id;
+  const box = document.getElementById("cheer-modal");
+  document.getElementById("cheer-title").innerText = `${MEMBERS[id].name}에게 응원 메시지`;
+  document.getElementById("my-break-msg-input").value = "";
+  clearDrawPad();
+  const toast = document.getElementById("msg-saved-toast");
+  if (toast) toast.hidden = true;
+  box.hidden = false;
+  renderBreakRoom();
+  setTimeout(() => document.getElementById("my-break-msg-input")?.focus(), 30);
+}
+
+function closeCheerComposer() {
+  cheerTargetId = null;
+  const box = document.getElementById("cheer-modal");
+  if (box) box.hidden = true;
+  if (state === "BREAK") renderBreakRoom();
+}
+
 function closeMsgPopup() {
   document.getElementById("friend-msg-popup").style.display = "none";
 }
 
-function toggleMsgCardAction() {
-  isMsgExpanded ? sendBreakMsg() : expandMsgCard();
-}
-
-function expandMsgCard() {
-  isMsgExpanded = true;
-  document.getElementById("msg-prompt-card").classList.add("expanded");
-  document.getElementById("msg-card-title").innerText = "응원 메시지 & 도형";
-  document.getElementById("btn-cancel-msg-composer").style.display =
-    "inline-block";
-  document.getElementById("msg-saved-toast").style.display = "none";
-  const btn = document.getElementById("btn-msg-card-action");
-  btn.className = "btn-main";
-  btn.style.padding = "14px 28px";
-  btn.innerText = "보내기";
-  clearDrawPad();
-}
-
-function collapseMsgCard(reset = false) {
-  isMsgExpanded = false;
-  const card = document.getElementById("msg-prompt-card");
-  if (!card) return;
-  card.classList.remove("expanded");
-  document.getElementById("msg-card-title").innerText = "응원 메시지";
-  document.getElementById("btn-cancel-msg-composer").style.display = "none";
-  const btn = document.getElementById("btn-msg-card-action");
-  btn.className = "btn-sub";
-  btn.style.padding = "16px 28px";
-  btn.innerText = "작성하기";
-
-  if (reset) {
-    document.getElementById("msg-saved-toast").style.display = "none";
-    const inp = document.getElementById("my-break-msg-input");
-    if (inp) inp.value = "";
-    clearDrawPad();
-  }
-}
-
-function initDrawPad() {
-  const cnv = document.getElementById("shape-draw-canvas");
-  if (!cnv) return;
+// ------------------------------------------
+// 그림판 (획 단위로 저장, 좌표는 280 x 160 기준)
+// ------------------------------------------
+function makeDrawPad(canvasId) {
+  const pad = { strokes: [], clear() {} };
+  const cnv = document.getElementById(canvasId);
+  if (!cnv) return pad;
   const ctx = cnv.getContext("2d");
+  let drawing = false;
   const getPos = (e) => {
     const r = cnv.getBoundingClientRect();
-    const cx = e.touches ? e.touches[0].clientX : e.clientX;
-    const cy = e.touches ? e.touches[0].clientY : e.clientY;
-    return { x: cx - r.left, y: cy - r.top };
+    const t = e.touches ? e.touches[0] : e;
+    return {
+      x: ((t.clientX - r.left) * cnv.width) / r.width,
+      y: ((t.clientY - r.top) * cnv.height) / r.height,
+    };
   };
   const start = (e) => {
-    isDrawing = true;
+    e.preventDefault();
+    drawing = true;
     const p = getPos(e);
-    drawnPoints.push(p);
+    pad.strokes.push([p]);
+    ctx.strokeStyle = "#3238B6";
+    ctx.lineWidth = 4;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
     ctx.beginPath();
     ctx.moveTo(p.x, p.y);
   };
   const move = (e) => {
-    if (!isDrawing) return;
+    if (!drawing) return;
     e.preventDefault();
     const p = getPos(e);
-    drawnPoints.push(p);
-    ctx.strokeStyle = "#3238B6";
-    ctx.lineWidth = 4;
-    ctx.lineCap = "round";
+    pad.strokes[pad.strokes.length - 1].push(p);
     ctx.lineTo(p.x, p.y);
     ctx.stroke();
   };
-  const end = () => {
-    isDrawing = false;
-  };
-
+  const end = () => (drawing = false);
   cnv.addEventListener("mousedown", start);
   cnv.addEventListener("mousemove", move);
   window.addEventListener("mouseup", end);
   cnv.addEventListener("touchstart", start, { passive: false });
   cnv.addEventListener("touchmove", move, { passive: false });
   cnv.addEventListener("touchend", end);
+  pad.clear = () => {
+    pad.strokes = [];
+    ctx.clearRect(0, 0, cnv.width, cnv.height);
+  };
+  return pad;
+}
+
+// 너무 촘촘한 점은 줄이고 정수로 반올림 (모양은 그대로, 용량은 작게)
+function simplifyStroke(stroke) {
+  const out = [];
+  stroke.forEach((p) => {
+    const q = { x: Math.round(p.x), y: Math.round(p.y) };
+    const last = out[out.length - 1];
+    if (!last || Math.hypot(q.x - last.x, q.y - last.y) >= 3) out.push(q);
+  });
+  const tail = stroke[stroke.length - 1];
+  if (tail && out.length) out.push({ x: Math.round(tail.x), y: Math.round(tail.y) });
+  return out;
+}
+
+// 받은 그림 그리기: 그린 사람의 그림판(280 x 160) 비율 그대로
+function drawStrokes(cnv, strokes) {
+  const ctx = cnv.getContext("2d");
+  ctx.clearRect(0, 0, cnv.width, cnv.height);
+  const box = { x: 0, y: 0, w: cnv.width, h: cnv.height };
+  const s = Math.min(cnv.width / 280, cnv.height / 160);
+  ctx.strokeStyle = "#3238B6";
+  ctx.lineWidth = Math.max(1.5, 4 * s);
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  (strokes || []).forEach((st) => {
+    if (!st?.length) return;
+    ctx.beginPath();
+    st.forEach((pt, i) => {
+      const { x, y } = fitShapePoint(pt, box);
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    });
+    if (st.length === 1) {
+      const { x, y } = fitShapePoint(st[0], box);
+      ctx.lineTo(x + 0.1, y);
+    }
+    ctx.stroke();
+  });
+}
+
+let cheerPad = { strokes: [], clear() {} };
+let pinPad = { strokes: [], clear() {} };
+
+function initDrawPad() {
+  cheerPad = makeDrawPad("shape-draw-canvas");
+  pinPad = makeDrawPad("pin-draw-canvas");
 }
 
 function clearDrawPad() {
-  drawnPoints = [];
-  const cnv = document.getElementById("shape-draw-canvas");
-  if (cnv) cnv.getContext("2d").clearRect(0, 0, cnv.width, cnv.height);
+  cheerPad.clear();
 }
 
-function sendBreakMsg() {
+function sendCheer() {
+  if (cheerTargetId === null || cheersSentThisBreak.has(cheerTargetId)) return;
   const msg = document.getElementById("my-break-msg-input").value.trim();
-  if (!msg && drawnPoints.length < 5) return;
+  if (!msg && !cheerPad.strokes.length) return;
 
-  const finalMsg = msg ? `"${msg}"` : `"${currentSession}세션 화이팅!"`;
-  const shape =
-    drawnPoints.length >= 5
-      ? drawnPoints.filter(
-          (_, i) => i % Math.max(1, Math.floor(drawnPoints.length / 20)) === 0,
-        )
-      : SHAPES.star;
+  const finalMsg = msg || `${currentSession}세션 화이팅!`;
+  // 획(펜을 뗐다 다시 그린 것)을 따로 저장 → 획 사이가 선으로 이어지지 않음
+  const strokes = cheerPad.strokes.map(simplifyStroke).filter((st) => st.length >= 1);
+  const shape = strokes.flat();
+  const toId = cheerTargetId;
 
-  if (shared?.shadows) {
-    if (!shared.shadows[myId])
-      shared.shadows[myId] = { dateLabel: fmtDate(), events: [], breaks: [] };
-    shared.shadows[myId].dateLabel = fmtDate();
-    shared.shadows[myId].breaks[currentSession - 1] = { msg: finalMsg, shape };
+  if (shared) {
+    // 받는 친구의 같은 세션 쉬는 시간에 보이도록 보관
+    if (!shared.cheers || typeof shared.cheers !== "object") shared.cheers = {};
+    const to = String(toId);
+    const ses = String(currentSession);
+    if (!shared.cheers[to]) shared.cheers[to] = {};
+    // 같은 친구에게 같은 세션 메시지는 최근 1개만 보관 (예전 것은 지움)
+    const prev = Array.isArray(shared.cheers[to][ses]) ? shared.cheers[to][ses] : [];
+    shared.cheers[to][ses] = prev
+      .filter((c) => c.from !== myId)
+      .concat([{ from: myId, msg: finalMsg, strokes, at: Date.now() }]);
 
-    if (partnerId !== null) {
-      shared.liveBreakMessage = {
-        id: Date.now(),
-        senderId: myId,
-        targetId: partnerId,
-        msg: finalMsg,
-        shape,
-      };
+    // 내 그림은 관문 두뇌체조(양손 따라 그리기) 도형으로도 계속 쓰임
+    if (shared.shadows && shape.length) {
+      if (!shared.shadows[myId])
+        shared.shadows[myId] = { dateLabel: fmtDate(), events: [], breaks: [] };
+      if (!Array.isArray(shared.shadows[myId].breaks)) shared.shadows[myId].breaks = [];
+      shared.shadows[myId].dateLabel = fmtDate();
+      shared.shadows[myId].savedAt = Date.now();
+      shared.shadows[myId].breaks[currentSession - 1] = { msg: finalMsg, shape };
+    }
+    if (partnerId !== null && toId === partnerId && shape.length) {
+      shared.liveBreakMessage = { id: Date.now(), senderId: myId, targetId: toId, msg: finalMsg, shape };
     }
   }
 
-  collapseMsgCard(true);
+  cheersSentThisBreak.add(toId);
+  closeCheerComposer();
   const toast = document.getElementById("msg-saved-toast");
   if (toast) {
-    toast.innerText = "전송됨";
-    toast.style.display = "block";
+    toast.innerText = `${MEMBERS[toId].name}에게 보냈어요`;
+    toast.hidden = false;
   }
 }
 
@@ -2655,17 +3167,14 @@ function syncRoomState() {
     }
   }
 
-  if (state === "SETUP" && partnerId !== null) syncSetupCollab();
+  if (isCollabState()) syncSetupCollab();
   if (state === "RETURN" && partnerId !== null) syncGateStatus();
   if (state === "LIVE_LOBBY" && partnerId !== null) syncLobby();
 
   if (state === "WORK") {
     const myPct = ((activeWorkSec - timeLeft) / activeWorkSec) * 100;
     const shadows = getShadows();
-    const visible =
-      partnerId !== null
-        ? MEMBERS.filter((m) => m.id === myId || m.id === partnerId)
-        : MEMBERS;
+    const visible = getStudyRoomMembers();
 
     visible.forEach((m) => {
       const fillEl = document.getElementById(`v-gauge-fill-${m.id}`);
@@ -2674,7 +3183,7 @@ function syncRoomState() {
       const subj = withSubject(m.name);
 
       if (m.id === myId) {
-        fillEl.style.height = `${myPct}%`;
+        fillEl.style.width = gaugeWidth(myPct);
         bubbleEl.innerText = isPaused
           ? `${subj} 일시정지 중...`
           : `${subj} 공부하는 중...`;
@@ -2683,7 +3192,7 @@ function syncRoomState() {
           ? guests.find((g) => g.memberId === m.id)
           : null;
         if (guest?.isLiveStudying) {
-          fillEl.style.height = `${guest.progressPct || 0}%`;
+          fillEl.style.width = gaugeWidth(guest.progressPct || 0);
           bubbleEl.innerText = guest.isPaused
             ? `${subj} 일시정지 중...`
             : `${subj} 공부하는 중...`;
@@ -2696,16 +3205,16 @@ function syncRoomState() {
           )
             clearPartnerPause();
         } else if (demoFriendId === m.id) {
-          fillEl.style.height = `${myPct}%`;
+          fillEl.style.width = gaugeWidth(myPct);
           bubbleEl.innerText = isPaused
             ? `${subj} 일시정지 중...`
             : `${subj} 공부하는 중...`;
         } else {
-          fillEl.style.height = "0%";
+          fillEl.style.width = gaugeWidth(0);
           bubbleEl.innerText = `${subj} 준비하는 중...`;
         }
       } else {
-        fillEl.style.height = `${myPct}%`;
+        fillEl.style.width = gaugeWidth(myPct);
         bubbleEl.innerText = `${subj} 공부하는 중...`;
         shadows[m.id]?.events?.forEach((ev, idx) => {
           const dotId = `ghost-ev-${m.id}-${idx}`;
@@ -2732,16 +3241,6 @@ function syncRoomState() {
     }
   }
 
-  if (state === "BREAK" && partnerId !== null && shared?.liveBreakMessage) {
-    const msg = shared.liveBreakMessage;
-    if (msg.id && msg.id !== lastMsgId && msg.senderId === partnerId) {
-      lastMsgId = msg.id;
-      document.getElementById("popup-msg-sender").innerText =
-        MEMBERS[msg.senderId].name;
-      document.getElementById("popup-msg-content").innerText = msg.msg;
-      document.getElementById("friend-msg-popup").style.display = "flex";
-    }
-  }
 }
 
 function switchScreen(id) {
@@ -2751,48 +3250,49 @@ function switchScreen(id) {
   document.getElementById(id).classList.add("active");
 
   const header = document.getElementById("app-header");
-  const camBadge = document.getElementById("cam-status");
-  const modeBadge = document.getElementById("room-mode-badge");
+  const dock = document.getElementById("demo-dock");
   const collab = document.getElementById("live-setup-collab-layer");
 
-  if (collab)
-    collab.style.display =
-      id === "screen-setup" && partnerId !== null ? "block" : "none";
+  if (collab) {
+    const on = (id === "screen-setup" || id === "screen-break") && partnerId !== null;
+    collab.style.display = on ? "block" : "none";
+    // 화면이 바뀌면 이전 화면의 메모는 숨김
+    document.getElementById("figma-active-pin").style.display = "none";
+    document.getElementById("figma-comment-input-box").style.display = "none";
+  }
 
   if (
     id === "screen-start" ||
     id === "screen-account-select" ||
-    id === "screen-calendar"
+    id === "screen-calendar" ||
+    id === "screen-profile"
   ) {
     header.style.display = "none";
+    if (dock) dock.style.display = "none";
   } else {
     header.style.display = "flex";
-    camBadge.style.display = [
-      "screen-calendar",
-      "screen-live-lobby",
-      "screen-vocab",
-    ].includes(id)
-      ? "none"
-      : "flex";
-    modeBadge.className = partnerId !== null ? "mode-badge live" : "mode-badge";
-    modeBadge.innerText =
-      partnerId !== null
-        ? `🟢 ${MEMBERS[partnerId].name} 라이브`
-        : "기록 동기화";
+    if (dock) dock.style.display = "flex";
   }
 }
 
 function renderStepBlocks(id, phase) {
   const wrap = document.getElementById(id);
   if (!wrap) return;
-  wrap.innerHTML = Array.from({ length: totalSessions }, (_, i) => {
-    const s = i + 1;
-    let cls = "step-block";
-    if (s < currentSession) cls += " done";
-    else if (s === currentSession)
-      cls += phase === "WORK" ? " current" : " break-current";
-    return `<div class="${cls}"></div>`;
-  }).join("");
+  // ✓-②-③-④ : 끝난 세션은 빨간 원 + 체크, 지금 세션은 빨간 테두리 + 번호, 남은 세션은 회색
+  const check = `<svg viewBox="0 0 12 12" width="12" height="12" fill="none" aria-hidden="true"><path d="M2.5 6.2l2.4 2.3 4.6-4.9" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  const parts = [];
+  for (let s = 1; s <= totalSessions; s++) {
+    // 휴식·관문 단계에서는 방금 끝낸 세션도 완료로 표시
+    const isDone = s < currentSession || (s === currentSession && phase !== "WORK");
+    const isCurrent = s === currentSession && phase === "WORK";
+    const cls = isDone ? "step-dot done" : isCurrent ? "step-dot current" : "step-dot";
+    if (s > 1)
+      parts.push(`<span class="step-line ${s <= currentSession ? "done" : ""}"></span>`);
+    parts.push(`<span class="${cls}">${isDone ? check : s}</span>`);
+  }
+  wrap.innerHTML = parts.join("");
+  wrap.setAttribute("role", "img");
+  wrap.setAttribute("aria-label", `전체 ${totalSessions}세션 중 ${currentSession}번째 세션`);
 }
 
 function getShadows() {
@@ -2802,14 +3302,8 @@ function getYellowCards() {
   return missCount + pauseCount;
 }
 
-function updateWorkBadges() {
-  document.getElementById("yellow-card-badge").innerText =
-    `옐로카드 ${getYellowCards()}장`;
-  const m = Math.floor(Math.max(0, freeBreakLeft) / 60);
-  const s = Math.floor(Math.max(0, freeBreakLeft) % 60);
-  document.getElementById("free-break-remain-text").innerText =
-    `${m}분 ${String(s).padStart(2, "0")}초`;
-}
+// 옐로카드 · 자유 휴식 배지는 화면에서 뺐음 (계산은 그대로 유지)
+function updateWorkBadges() {}
 
 function saveHeartbeat() {
   if (state !== "ACCOUNT_SELECT" && shared?.lastSeen)
@@ -2821,7 +3315,13 @@ function saveShadowEvents() {
   if (!shared.shadows[myId])
     shared.shadows[myId] = { dateLabel: fmtDate(), events: [], breaks: [] };
   shared.shadows[myId].dateLabel = fmtDate();
+  shared.shadows[myId].savedAt = Date.now();
   shared.shadows[myId].events = [...sessionEvents];
+}
+
+function withObject(name) {
+  const code = name.charCodeAt(name.length - 1) - 0xac00;
+  return code >= 0 && code <= 11171 && code % 28 !== 0 ? `${name}이를` : `${name}를`;
 }
 
 function withSubject(name) {
@@ -2854,8 +3354,7 @@ function toggleSpeed() {
   timeSpeed = timeSpeed === 1 ? 60 : 1;
   const btn = document.getElementById("btn-speed");
   btn.classList.toggle("active", timeSpeed === 60);
-  btn.innerText = timeSpeed === 60 ? "1배속 복귀" : "60배속 전환";
-  document.getElementById("sim-speed-label").innerText = `${timeSpeed}x`;
+  btn.innerText = timeSpeed === 60 ? "1배속" : "60배속";
 }
 
 function skipTimer() {
@@ -2867,5 +3366,11 @@ function skipTimer() {
     timeLeft = 0;
     lastWallTime = Date.now() - 1000;
     tickTimers();
+  } else if (state === "RETURN") {
+    // 관문 건너뛰기 (라이브 테스트를 혼자 할 때 친구를 기다리지 않고 넘어감)
+    gatePassed = true;
+    if (my) my.brainGymPassed = true;
+    document.getElementById("live-gate-wait-banner").style.display = "none";
+    resumeNextSession();
   }
 }
