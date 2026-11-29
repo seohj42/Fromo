@@ -402,8 +402,8 @@ body {
 
 .tab-btn svg,
 .tab-btn img {
-  width: 36px;
-  height: 36px;
+  width: 20px;
+  height: 20px;
   object-fit: contain;
   transform: translateY(-3px);
 }
@@ -569,7 +569,7 @@ body {
 }
 
 .focus-label {
-  font-size: 22px;
+  font-size: 18px;
   font-weight: 500;
   letter-spacing: -0.02em;
 }
@@ -593,7 +593,7 @@ body {
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.2);
   color: #ffffff;
-  font-size: 19px;
+  font-size: 18px;
   font-weight: 600;
   cursor: pointer;
   transition: background 0.15s;
@@ -621,12 +621,12 @@ body {
 }
 
 .home-clock-city {
-  font-size: 19px;
+  font-size: 18px;
   font-weight: 600;
 }
 
 .home-clock-time {
-  font-size: 27px;
+  font-size: 18px;
   font-weight: 400;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.02em;
@@ -634,8 +634,8 @@ body {
 
 .home-section-title {
   margin-top: 14px;
-  font-size: 24px;
-  font-weight: 800;
+  font-size: 20px;
+  font-weight: 700;
   letter-spacing: -0.02em;
   color: var(--ink);
   padding: 0 4px;
@@ -880,7 +880,7 @@ body {
    순공 캘린더
    ========================================== */
 .cal-title {
-  font-size: 38px;
+  font-size: 24px;
   font-weight: 800;
   letter-spacing: -0.02em;
   color: var(--ink);
@@ -1544,6 +1544,7 @@ body:has(#screen-setup.active) .brand-logo {
   display: block;
   width: 140px;
   height: 80px;
+  object-fit: contain;
   border-radius: 8px;
   background: #fff;
 }
@@ -2287,9 +2288,10 @@ body:has(#screen-setup.active) .brand-logo {
 }
 
 .personal-gate-card {
-  background: #f9fafb;
-  border: 1.5px solid #e5e7eb;
-  border-radius: 20px;
+  background: #fdfdfb;
+  border: none;
+  box-shadow: 0 2px 14px rgba(0, 0, 0, 0.05);
+  border-radius: 22px;
   padding: 24px 20px;
   display: flex;
   flex-direction: column;
@@ -2455,44 +2457,60 @@ body:has(#screen-setup.active) .brand-logo {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  background: #ffffff;
-  padding: 12px 14px;
+  min-width: 0;
+  background: transparent;
+  padding: 4px 0;
   border-radius: 14px;
-  border: 1.5px solid #e5e7eb;
+  border: none;
 }
 
-.quiz-item-row.graded-correct {
-  border-color: #10b981;
-  background: #ecfdf5;
+.quiz-item-row.graded-correct input {
+  background: rgba(0, 168, 38, 0.1);
 }
 
-.quiz-item-row.graded-wrong {
-  border-color: #ff4d4d;
-  background: #fef2f2;
+.quiz-item-row.graded-wrong input {
+  background: rgba(255, 77, 77, 0.1);
 }
 
+/* 단어 줄 아래에 뜻 입력 (회색 칸, 테두리 없음) — 칸이 밖으로 넘치지 않게 */
 .quiz-item-top {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "word ox"
+    "input input";
   align-items: center;
-  justify-content: space-between;
-  gap: 10px;
+  gap: 8px 10px;
 }
 
 .quiz-word-label {
+  grid-area: word;
+  min-width: 0;
   font-size: 16px;
-  font-weight: 800;
-  color: #111827;
-  min-width: 120px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.quiz-ox-badge {
+  grid-area: ox;
 }
 
 .quiz-item-top input {
-  flex: 1;
-  padding: 9px 12px;
-  border: 1.5px solid #d1d5db;
-  border-radius: 10px;
-  font-size: 14px;
+  grid-area: input;
+  width: 100%;
+  min-width: 0;
+  padding: 12px 14px;
+  border: none;
+  border-radius: 12px;
+  font-family: inherit;
+  font-size: 15px;
+  color: var(--ink);
   outline: none;
-  background: #ffffff;
+  background: #f3f2ef;
+}
+
+.quiz-item-top input:focus {
+  background: #ebeae6;
 }
 
 .quiz-ox-badge {
@@ -2926,7 +2944,7 @@ body:has(#screen-setup.active) .brand-logo {
   }
 
   .cal-title {
-    font-size: 44px;
+    font-size: 24px;
   }
 
   .cal-month-label {

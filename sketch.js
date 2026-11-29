@@ -2164,15 +2164,15 @@ function togglePinDraw(force) {
 
 function submitPin() {
   const text = document.getElementById("figma-comment-input").value.trim();
-  const strokes = pinPad.strokes.map(simplifyStroke).filter((st) => st.length >= 1);
+  const img = pinPad.toImage();
   document.getElementById("figma-comment-input-box").style.display = "none";
   togglePinDraw(false);
-  if (!text && !strokes.length) return;
+  if (!text && !img) return;
   const pin = {
     id: Date.now(),
     senderId: myId,
     screen: state,
-    strokes,
+    img,
     text,
     xPct: pinPos.x,
     yPct: pinPos.y,
@@ -2188,10 +2188,11 @@ function renderPin(pin) {
   document.getElementById("figma-pin-author").innerText = sender.name;
   document.getElementById("figma-pin-author").style.background = sender.color;
   document.getElementById("figma-pin-text").innerText = pin.text || "";
-  const pinCnv = document.getElementById("figma-pin-drawing");
-  if (pinCnv) {
-    pinCnv.hidden = !pin.strokes?.length;
-    if (pin.strokes?.length) drawStrokes(pinCnv, pin.strokes);
+  const pinImg = document.getElementById("figma-pin-drawing");
+  if (pinImg) {
+    const src = pin.img || (pin.strokes?.length ? strokesToImage(pin.strokes) : "");
+    pinImg.hidden = !src;
+    if (src) pinImg.src = src;
   }
   el.style.left = `${pin.xPct}%`;
   el.style.top = `${pin.yPct}%`;
@@ -2704,13 +2705,16 @@ function showNextCheer() {
   const from = MEMBERS[c.from];
   document.getElementById("cheer-view-char").src = from?.char || "";
   document.getElementById("cheer-view-title").innerText = `${from?.name || "친구"}의 응원 메시지`;
+  const at = new Date(c.at || Date.now());
+  const when = `${at.getMonth() + 1}월 ${at.getDate()}일 ${at.getHours()}시 ${at.getMinutes()}분에 남긴 메시지예요`;
   document.getElementById("cheer-view-count").innerText =
-    breakInbox.length > 1 ? `${cheerViewIdx + 1} / ${breakInbox.length}` : "지난번 같은 세션 쉬는 시간에 남겼어요";
+    breakInbox.length > 1 ? `${when} · ${cheerViewIdx + 1}/${breakInbox.length}` : when;
   document.getElementById("cheer-view-msg").innerText = c.msg || "";
-  const cnv = document.getElementById("cheer-view-drawing");
-  const strokes = c.strokes || (c.shape?.length ? [c.shape] : []);
-  cnv.hidden = !strokes.length;
-  if (strokes.length) drawStrokes(cnv, strokes);
+  const imgEl = document.getElementById("cheer-view-drawing");
+  const oldStrokes = c.strokes || (c.shape?.length ? [c.shape] : []);
+  const src = c.img || (oldStrokes.length ? strokesToImage(oldStrokes) : "");
+  imgEl.hidden = !src;
+  if (src) imgEl.src = src;
   modal.hidden = false;
 }
 
@@ -2790,11 +2794,14 @@ function makeDrawPad(canvasId) {
     const p = getPos(e);
     pad.strokes.push([p]);
     ctx.strokeStyle = "#3238B6";
-    ctx.lineWidth = 4;
+    ctx.lineWidth = 4 * (cnv.width / 280);
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
     ctx.beginPath();
     ctx.moveTo(p.x, p.y);
+    // 점만 찍어도 보이게
+    ctx.lineTo(p.x + 0.01, p.y);
+    ctx.stroke();
   };
   const move = (e) => {
     if (!drawing) return;
@@ -2815,6 +2822,8 @@ function makeDrawPad(canvasId) {
     pad.strokes = [];
     ctx.clearRect(0, 0, cnv.width, cnv.height);
   };
+  // 그린 그림을 그대로 PNG 이미지로 (점 좌표를 저장해서 다시 그리지 않음)
+  pad.toImage = () => (pad.strokes.length ? cnv.toDataURL("image/png") : "");
   return pad;
 }
 
@@ -2857,8 +2866,17 @@ function drawStrokes(cnv, strokes) {
   });
 }
 
-let cheerPad = { strokes: [], clear() {} };
-let pinPad = { strokes: [], clear() {} };
+let cheerPad = { strokes: [], clear() {}, toImage: () => "" };
+let pinPad = { strokes: [], clear() {}, toImage: () => "" };
+
+// 예전 방식(점 좌표)으로 저장된 그림을 이미지로 바꿔서 보여 줌
+function strokesToImage(strokes) {
+  const c = document.createElement("canvas");
+  c.width = 560;
+  c.height = 320;
+  drawStrokes(c, strokes);
+  return c.toDataURL("image/png");
+}
 
 function initDrawPad() {
   cheerPad = makeDrawPad("shape-draw-canvas");
@@ -2875,9 +2893,9 @@ function sendCheer() {
   if (!msg && !cheerPad.strokes.length) return;
 
   const finalMsg = msg || `${currentSession}세션 화이팅!`;
-  // 획(펜을 뗐다 다시 그린 것)을 따로 저장 → 획 사이가 선으로 이어지지 않음
-  const strokes = cheerPad.strokes.map(simplifyStroke).filter((st) => st.length >= 1);
-  const shape = strokes.flat();
+  // 그린 그림은 PNG 이미지 그대로 보냄
+  const img = cheerPad.toImage();
+  const shape = [];
   const toId = cheerTargetId;
 
   if (shared) {
@@ -2890,7 +2908,7 @@ function sendCheer() {
     const prev = Array.isArray(shared.cheers[to][ses]) ? shared.cheers[to][ses] : [];
     shared.cheers[to][ses] = prev
       .filter((c) => c.from !== myId)
-      .concat([{ from: myId, msg: finalMsg, strokes, at: Date.now() }]);
+      .concat([{ from: myId, msg: finalMsg, img, at: Date.now() }]);
 
     // 내 그림은 관문 두뇌체조(양손 따라 그리기) 도형으로도 계속 쓰임
     if (shared.shadows && shape.length) {
