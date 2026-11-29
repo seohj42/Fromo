@@ -376,7 +376,8 @@ body {
   right: 0;
   bottom: 0;
   height: 86px;
-  padding-bottom: env(safe-area-inset-bottom, 0);
+  /* 아이폰 하단(홈 막대) 여백 때문에 아이콘이 위로 쏠리지 않게, 바 전체 높이 기준으로 가운데 정렬 */
+  padding-bottom: 0;
   background: #ffffff;
   border-top: 1px solid #e3e1dd;
   box-shadow: 0 -6px 18px rgba(0, 0, 0, 0.04);
@@ -405,7 +406,8 @@ body {
   width: 28px;
   height: 28px;
   object-fit: contain;
-  transform: translateY(-3px);
+  /* 보이는 하단 바의 정가운데보다 2px 위 (바가 화면 밖으로 4px 내려가 있어 −4px) */
+  transform: translateY(-5px);
 }
 
 .tab-btn.active {
@@ -3198,35 +3200,33 @@ body:has(#screen-complete.active) .mini-header {
 /* ==========================================
    타이머 설정: 집중 세션 토글
    ========================================== */
+/* 집중 세션: 상자 없이 글자만, 토글은 제목 옆 */
 .focus-toggle-row {
   display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 16px;
+  padding: 0 4px;
+}
+
+.focus-toggle-head {
+  display: inline-flex;
   align-items: center;
-  gap: 16px;
-  padding: 16px 18px;
-  border-radius: 18px;
-  background: #fdfdfb;
-  box-shadow: 0 2px 14px rgba(0, 0, 0, 0.05);
+  gap: 10px;
+  align-self: flex-start;
   cursor: pointer;
 }
 
-.focus-toggle-text {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.focus-toggle-text strong {
+.focus-toggle-head strong {
   font-size: 16px;
   font-weight: 600;
   color: var(--ink);
 }
 
-.focus-toggle-text span {
+.focus-toggle-desc {
   font-size: 13px;
   font-weight: 400;
-  line-height: 1.45;
+  line-height: 1.5;
   color: #646462;
 }
 
@@ -3241,8 +3241,8 @@ body:has(#screen-complete.active) .mini-header {
 .switch {
   position: relative;
   flex-shrink: 0;
-  width: 48px;
-  height: 28px;
+  width: 36px;
+  height: 22px;
   border-radius: 999px;
   background: #e1e0dd;
   transition: background 0.2s;
@@ -3253,8 +3253,8 @@ body:has(#screen-complete.active) .mini-header {
   position: absolute;
   top: 3px;
   left: 3px;
-  width: 22px;
-  height: 22px;
+  width: 16px;
+  height: 16px;
   border-radius: 50%;
   background: #fff;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
@@ -3266,7 +3266,7 @@ body:has(#screen-complete.active) .mini-header {
 }
 
 .switch-input:checked + .switch::after {
-  transform: translateX(20px);
+  transform: translateX(14px);
 }
 
 .switch-input:focus-visible + .switch {
