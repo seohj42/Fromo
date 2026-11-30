@@ -726,13 +726,27 @@ function draw() {
   if (camMode !== "OFF" && video) renderCamFrame();
 }
 
+// 촬영용: 카메라 영상은 보여 주지 않고 얼굴 · 손 인식 점만 표시 (데모 바 '화면 가림'으로 켜고 끔)
+let camPrivacy = true;
+
+function toggleCamPrivacy() {
+  camPrivacy = !camPrivacy;
+  const btn = document.getElementById("btn-cam-privacy");
+  if (btn) {
+    btn.classList.toggle("active", camPrivacy);
+    btn.innerText = camPrivacy ? "화면 가림" : "화면 보임";
+  }
+}
+
 function renderCamFrame() {
-  background(0);
-  push();
-  translate(width, 0);
-  scale(-1, 1);
-  image(video, 0, 0, width, height);
-  pop();
+  background(camPrivacy ? 28 : 0);
+  if (!camPrivacy) {
+    push();
+    translate(width, 0);
+    scale(-1, 1);
+    image(video, 0, 0, width, height);
+    pop();
+  }
 
   if (camMode === "FINGER_COUNT") {
     if (hands.length > 0) {
@@ -748,7 +762,9 @@ function renderCamFrame() {
 function drawKeypoints(kps) {
   fill(16, 185, 129);
   noStroke();
-  for (const kp of kps) circle(width - kp.x, kp.y, 6);
+  // 화면을 가렸을 때는 점을 조금 더 크게
+  const d = camPrivacy ? 8 : 6;
+  for (const kp of kps) circle(width - kp.x, kp.y, d);
 }
 
 function startCam(mode, promptText) {
