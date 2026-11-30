@@ -1416,15 +1416,25 @@ function passGate() {
   }
 }
 
-// 라이브 참여자: 나 + 같은 세트를 진행 중인 친구들 (2명이든 3명이든)
+// 라이브 참여자: 나 + 같은 세트(세트 번호가 같은)를 진행 중인 친구들 (2명이든 3명이든)
 function getLiveGuests() {
-  if (!Array.isArray(guests)) return [];
+  if (!Array.isArray(guests) || partnerId === null) return [];
   return guests.filter(
     (g) =>
       typeof g.memberId === "number" &&
       g.memberId !== myId &&
-      ["WORK", "BREAK", "RETURN", "LIVE_LOBBY"].includes(g.activeState),
+      ["WORK", "BREAK", "RETURN", "LIVE_LOBBY"].includes(g.activeState) &&
+      (g.memberId === partnerId || (g.setRev || 0) === setRev),
   );
+}
+
+// 함께 라이브 중인 친구 id 목록 (데모 친구 포함)
+function getLiveMateIds() {
+  if (partnerId === null) return [];
+  const ids = new Set(getLiveGuests().map((g) => g.memberId));
+  ids.add(partnerId);
+  ids.delete(myId);
+  return [...ids];
 }
 
 function syncGateStatus() {
@@ -1857,6 +1867,7 @@ function renderHomeFocus() {
 // 중간 참가: 누군가 공부(라이브) 중이면 홈 카드가 초록색 '참가하기'로 바뀜
 // ------------------------------------------
 let joinTargetId = null;
+let lastMateKey = "";
 const IN_SET_STATES = ["WORK", "BREAK", "RETURN", "LIVE_LOBBY"];
 
 function getStudyingGuests() {
@@ -2062,6 +2073,14 @@ function startStudy() {
 
 function openSetup() {
   state = "SETUP";
+  // 새 타이머를 설정할 때는 최근 댓글도 지움 (이전 세트·쉬는 시간 댓글이 남지 않게)
+  if (pinsStore) {
+    delete pinsStore[String(myId)];
+    getLiveMateIds().forEach((id) => {
+      const p = pinsStore[String(id)];
+      if (p && p.screen !== "SETUP") delete pinsStore[String(id)];
+    });
+  }
   // 타이머 설정 화면에서는 최근(10분 안) 메모만
   collabSince = Date.now() - 10 * 60 * 1000;
   document.getElementById("figma-comment-input-box").style.display = "none";
@@ -2401,8 +2420,10 @@ function fmtAgo(min) {
 
 // 스터디룸에 앉는 사람: 나 + (같이 접속한 친구) 또는 (하루 안에 기록을 남긴 친구 고스트)
 function getStudyRoomMembers() {
-  if (partnerId !== null)
-    return MEMBERS.filter((m) => m.id === myId || m.id === partnerId);
+  if (partnerId !== null) {
+    const mates = getLiveMateIds();
+    return MEMBERS.filter((m) => m.id === myId || mates.includes(m.id));
+  }
   return MEMBERS.filter(
     (m) => m.id === myId || ghostAgeMin(m.id) < GHOST_MAX_MIN,
   );
@@ -2418,7 +2439,7 @@ function renderStudyRoom() {
   stage.innerHTML = visible
     .map((m) => {
       const isMe = m.id === myId;
-      const isGhost = !isMe && m.id !== partnerId;
+      const isGhost = !isMe && !getLiveMateIds().includes(m.id);
       const fillBg = isGhost
         ? "linear-gradient(180deg, #C4B5FD 0%, #8B5CF6 100%)"
         : m.color;
@@ -2556,13 +2577,16 @@ let lastResumedPauseId = 0; // 마지막으로 재개를 마친 일시정지 번
 
 function resetResumeUI() {
   resumeReady = false;
-  const btn = document.getElementById("btn-resume");
-  if (btn) {
-    btn.disabled = false;
-    btn.innerText = "집중 재개";
-  }
-  const ready = document.getElementById("pause-ready");
-  if (ready) ready.hidden = true;
+  const total = partnerId !== null ? 1 + getLiveMateIds().length : 1;
+  updateResumeButton(0, total);
+}
+
+// 일시정지 신청자 카드: 프로필(사진 · 색) + 이름 + 사유
+function showPauseRequester(member, reason) {
+  const av = document.getElementById("pause-avatar");
+  if (av) av.style.cssText = avatarStyle(member);
+  document.getElementById("pause-requester").innerText = member.name;
+  document.getElementById("pause-reason-text").innerText = reason || "사유 없음";
 }
 
 // 일시정지: 먼저 사유를 적고 '일시정지'를 누르면 멈춤 (사유는 라이브 친구에게도 보임)
@@ -2603,9 +2627,8 @@ function confirmPause() {
   document.getElementById("btn-pause-toggle").style.display = "none";
   box.style.display = "flex";
   showPauseStep("paused");
-  box.querySelector("#pause-warning").innerHTML =
-    `일시정지 (<span id="paused-elapsed-sec">0</span>초 경과)`;
-  document.getElementById("pause-reason-text").innerText = `"${pauseReason}"`;
+  document.getElementById("paused-elapsed-sec").innerText = "0";
+  showPauseRequester(MEMBERS[myId], pauseReason);
 
   addPauseLine(
     myId,
@@ -2614,7 +2637,7 @@ function confirmPause() {
   );
 }
 
-function syncPartnerPause(name, pauseId, reason) {
+function syncPartnerPause(name, pauseId, reason, memberId) {
   if (isPaused) return;
   isPaused = true;
   pauseSec = 0;
@@ -2627,12 +2650,11 @@ function syncPartnerPause(name, pauseId, reason) {
   document.getElementById("btn-pause-toggle").style.display = "none";
   box.style.display = "flex";
   showPauseStep("paused");
-  box.querySelector("#pause-warning").innerHTML =
-    `${name} 일시정지 (<span id="paused-elapsed-sec">0</span>초 경과)`;
-  document.getElementById("pause-reason-text").innerText = reason ? `"${reason}"` : "";
+  document.getElementById("paused-elapsed-sec").innerText = "0";
+  showPauseRequester(MEMBERS[memberId ?? partnerId] || { name, color: "#969594", id: -1 }, reason);
 
   addPauseLine(
-    partnerId,
+    memberId ?? partnerId,
     ((activeWorkSec - timeLeft) / activeWorkSec) * 100,
     `${name} 일시정지`,
   );
@@ -2644,8 +2666,6 @@ function clearPartnerPause() {
   const box = document.getElementById("pause-reason-box");
   box.dataset.partnerPaused = "false";
   box.style.display = "none";
-  box.querySelector("#pause-warning").innerHTML =
-    `일시정지 (<span id="paused-elapsed-sec">0</span>초 경과)`;
   document.getElementById("btn-pause-toggle").style.display = "flex";
 }
 
@@ -2653,11 +2673,6 @@ function resumeWork() {
   // 라이브: 내 준비만 표시하고, 친구도 누르면(2/2) 같이 재개
   if (partnerId !== null && isPaused) {
     resumeReady = true;
-    const btn = document.getElementById("btn-resume");
-    if (btn) {
-      btn.disabled = true;
-      btn.innerText = "친구를 기다리는 중";
-    }
     checkLiveResume();
     return;
   }
@@ -2666,20 +2681,38 @@ function resumeWork() {
 
 function checkLiveResume() {
   if (!isPaused || partnerId === null) return;
-  const guest = Array.isArray(guests) ? guests.find((g) => g.memberId === partnerId) : null;
+  const mates = getLiveMateIds();
   // 친구가 준비됐거나, 이미 재개했으면(내가 마지막으로 누른 경우) 준비된 것으로 봄
-  const partnerReady =
-    demoFriendId === partnerId ||
-    (guest && guest.resumeReadyId === activePauseId) ||
-    (guest && guest.lastResumedPauseId === activePauseId) ||
-    (guest && guest.isPaused === false && guest.pauseId !== activePauseId);
-  const count = (resumeReady ? 1 : 0) + (partnerReady ? 1 : 0);
-  const ready = document.getElementById("pause-ready");
-  if (ready) {
-    ready.hidden = false;
-    ready.innerText = `재개 준비 ${Math.min(2, count)}/2`;
+  const isReady = (id) => {
+    if (id === demoFriendId) return true;
+    const g = Array.isArray(guests) ? guests.find((x) => x.memberId === id) : null;
+    if (!g) return true; // 나간 사람은 기다리지 않음
+    return (
+      g.resumeReadyId === activePauseId ||
+      g.lastResumedPauseId === activePauseId ||
+      (g.isPaused === false && g.pauseId !== activePauseId)
+    );
+  };
+  const total = 1 + mates.length;
+  const readyMates = mates.filter(isReady).length;
+  const count = (resumeReady ? 1 : 0) + (resumeReady ? readyMates : mates.filter((id) => {
+    const g = Array.isArray(guests) ? guests.find((x) => x.memberId === id) : null;
+    return id !== demoFriendId && g?.resumeReadyId === activePauseId;
+  }).length);
+  updateResumeButton(Math.min(total, count), total);
+  if (resumeReady && readyMates === mates.length) finishResume();
+}
+
+function updateResumeButton(count, total) {
+  const btn = document.getElementById("btn-resume");
+  if (!btn) return;
+  if (resumeReady) {
+    btn.disabled = true;
+    btn.innerText = `기다리는 중이에요... ${count}/${total}`;
+  } else {
+    btn.disabled = false;
+    btn.innerText = total > 1 ? `집중 재개하기 ${count}/${total}` : "집중 재개하기";
   }
-  if (resumeReady && partnerReady) finishResume();
 }
 
 function finishResume() {
@@ -2841,7 +2874,8 @@ function renderBreakRoom() {
   if (!room) return;
   const isLive = partnerId !== null;
   // 라이브 중에는 같이 참여한 사람만 표시
-  const seats = isLive ? MEMBERS.filter((m) => m.id === myId || m.id === partnerId) : MEMBERS;
+  const mates = getLiveMateIds();
+  const seats = isLive ? MEMBERS.filter((m) => m.id === myId || mates.includes(m.id)) : MEMBERS;
   room.dataset.seats = String(seats.length);
   room.innerHTML = seats.map((m) => {
     const isMe = m.id === myId;
@@ -3249,7 +3283,13 @@ let followLock = 0;
 function followPartnerIfAhead() {
   if (partnerId === null || demoFriendId === partnerId) return;
   if (Date.now() < followLock) return;
-  const g = Array.isArray(guests) ? guests.find((x) => x.memberId === partnerId) : null;
+  // 함께하는 사람 중 가장 앞서 있는 사람을 기준으로
+  const candidates = (Array.isArray(guests) ? guests : []).filter(
+    (x) => x.memberId === partnerId || getLiveMateIds().includes(x.memberId),
+  );
+  const g = candidates.sort(
+    (a, b) => (b.setRev || 0) - (a.setRev || 0) || stageOf(b.activeState, b.session) - stageOf(a.activeState, a.session),
+  )[0];
   if (!g || !g.activeState) return;
   const inSet = ["WORK", "BREAK", "RETURN", "LIVE_LOBBY"].includes(g.activeState);
   if (!inSet) return;
@@ -3468,6 +3508,12 @@ function syncRoomState() {
 
   if (state === "START") renderJoinCard();
   adoptJoiner();
+  const mateKey = getLiveMateIds().sort().join(",");
+  if (mateKey !== lastMateKey) {
+    lastMateKey = mateKey;
+    if (state === "WORK") renderStudyRoom();
+    if (state === "BREAK") renderBreakRoom();
+  }
   if (isCollabState()) syncSetupCollab();
   if (isPaused && partnerId !== null) checkLiveResume();
   followPartnerIfAhead();
@@ -3490,7 +3536,7 @@ function syncRoomState() {
         bubbleEl.innerText = isPaused
           ? `${subj} 일시정지 중...`
           : `${subj} 공부하는 중...`;
-      } else if (m.id === partnerId) {
+      } else if (getLiveMateIds().includes(m.id)) {
         const guest = Array.isArray(guests)
           ? guests.find((g) => g.memberId === m.id)
           : null;
@@ -3519,7 +3565,7 @@ function syncRoomState() {
             guest.pauseId !== lastResumedPauseId &&
             guest.lastResumedPauseId !== guest.pauseId
           )
-            syncPartnerPause(m.name, guest.pauseId, guest.pauseReason);
+            syncPartnerPause(m.name, guest.pauseId, guest.pauseReason, m.id);
         } else if (demoFriendId === m.id) {
           fillEl.style.width = gaugeWidth(myPct);
           bubbleEl.innerText = isPaused

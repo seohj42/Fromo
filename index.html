@@ -485,21 +485,29 @@
             <!-- 일시정지 모달 (집중 재개를 눌러야 닫힘) -->
             <div id="pause-reason-box" class="pause-reason-box" style="display: none">
               <div class="pause-card" role="dialog" aria-modal="true" aria-labelledby="pause-warning">
-                <!-- 1단계: 사유 입력 (아직 멈추지 않음) -->
+                <!-- 1단계(신청한 사람만): 사유 입력 → 일시정지 -->
                 <div class="pause-step" id="pause-step-reason">
-                  <div class="pause-warning">왜 멈추나요?</div>
-                  <input type="text" id="pause-reason-input" placeholder="일시정지 사유" maxlength="40" onkeydown="if (event.key === 'Enter') confirmPause()" />
-                  <button type="button" class="btn-main pause-resume" onclick="confirmPause()">일시정지</button>
-                  <button type="button" class="btn-text pause-cancel" onclick="cancelPause()">취소</button>
-                </div>
-                <!-- 2단계: 일시정지 중 -->
-                <div class="pause-step" id="pause-step-paused" hidden>
-                  <div class="pause-warning" id="pause-warning">
-                    일시정지 (<span id="paused-elapsed-sec">0</span>초 경과)
+                  <p class="pause-title">일시정지 사유 입력</p>
+                  <input type="text" id="pause-reason-input" class="pause-input" placeholder="예: 화장실 좀 갔다오려고" maxlength="40" onkeydown="if (event.key === 'Enter') confirmPause()" />
+                  <div class="pause-actions">
+                    <button type="button" class="pause-btn pause-btn-cancel" onclick="cancelPause()">취소</button>
+                    <button type="button" class="pause-btn pause-btn-ok" onclick="confirmPause()">일시정지</button>
                   </div>
-                  <p class="pause-reason-text" id="pause-reason-text"></p>
-                  <button type="button" class="btn-main pause-resume" id="btn-resume" onclick="resumeWork()">집중 재개</button>
-                  <p class="pause-ready" id="pause-ready" hidden></p>
+                </div>
+                <!-- 2단계(모두): 일시정지 신청됨 -->
+                <div class="pause-step" id="pause-step-paused" hidden>
+                  <div class="pause-head">
+                    <p class="pause-title" id="pause-warning">일시정지 신청됨</p>
+                    <span class="pause-elapsed"><span id="paused-elapsed-sec">0</span>초 경과</span>
+                  </div>
+                  <div class="pause-request-card">
+                    <span class="pause-avatar" id="pause-avatar"></span>
+                    <div class="pause-request-text">
+                      <strong id="pause-requester">효정</strong>
+                      <span id="pause-reason-text"></span>
+                    </div>
+                  </div>
+                  <button type="button" class="pause-resume" id="btn-resume" onclick="resumeWork()">집중 재개하기</button>
                 </div>
               </div>
             </div>
