@@ -407,7 +407,7 @@ body {
   height: 28px;
   object-fit: contain;
   /* 보이는 하단 바의 정가운데보다 2px 위 (바가 화면 밖으로 4px 내려가 있어 −4px) */
-  transform: translateY(-5px);
+  transform: translateY(-6px);
 }
 
 .tab-btn.active {
@@ -2225,17 +2225,6 @@ body:has(#screen-setup.active) .brand-logo {
   padding: 14px;
 }
 
-.cheer-toast {
-  text-align: center;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--online-green);
-}
-
-.cheer-toast[hidden] {
-  display: none;
-}
-
 /* 그림 칸: 작게 (좌표는 280 x 160 기준 그대로) */
 #shape-draw-canvas {
   display: block;
@@ -2779,8 +2768,24 @@ body:has(#screen-setup.active) .brand-logo {
   border: 2px solid transparent;
 }
 
-.cam-tile.passed {
-  border-color: #10b981;
+.cam-tile.passed,
+.webcam-box.passed .cam-tile {
+  border-color: var(--online-green);
+}
+
+/* 통과하면 카메라 칸 전체가 초록색으로 */
+.webcam-box.passed {
+  background: var(--online-green);
+  transition: background 0.2s;
+}
+
+.webcam-box.passed .cam-tile::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  background: rgba(0, 168, 38, 0.35);
+  pointer-events: none;
 }
 
 #p5-holder {
@@ -2825,15 +2830,7 @@ body:has(#screen-setup.active) .brand-logo {
   text-align: center;
 }
 
-.btn-force-pass {
-  background: rgba(255, 255, 255, 0.16);
-  color: #ffffff;
-  border: none;
-  padding: 6px 14px;
-  border-radius: 8px;
-  font-size: 12px;
-  cursor: pointer;
-}
+
 
 /* ==========================================
    친구 메시지 팝업 모달
@@ -3521,9 +3518,21 @@ html {
   background: #faf9f6;
 }
 
-html:has(#screen-account-select.active),
-body:has(#screen-account-select.active) {
+/* 로그인 화면: 그라데이션을 화면 위에 따로 얹지 않고 페이지 바탕(body) 자체에 칠함
+   → 손가락으로 축소하거나 위로 당겨도 그라데이션이 따로 움직이거나, 상태 표시줄 쪽이 하얗게 비지 않음 */
+html.is-login {
   background: #ff4d4d;
+}
+
+html.is-login body {
+  min-height: 100vh;
+  min-height: 100lvh;
+  background: linear-gradient(180deg, #ff4d4d 0%, #b43736 100%);
+}
+
+html.is-login #screen-account-select,
+html.is-login #screen-account-select .account-frame {
+  background: transparent;
 }
 
 /* viewport-fit=cover 로 화면 끝까지 그리므로, 내용은 노치 아래부터 */
@@ -3566,4 +3575,109 @@ body:has(#screen-account-select.active) {
 
 .mini-header .brand-logo svg {
   overflow: visible;
+}
+
+/* 책(공부) 아이콘만 비율 그대로 2px 크게 */
+.tab-btn.tab-study img,
+.tab-btn.tab-study svg {
+  width: 30px;
+  height: 30px;
+}
+
+/* 고스트 캐릭터 크기 맞춤: 햄스터(승주) 살짝, 고양이(원영)는 조금 더 작게 (발밑 기준) */
+.room-seat-card.is-ghost .char-img.char-m1 {
+  scale: 0.9;
+  transform-origin: center bottom;
+}
+
+.room-seat-card.is-ghost .char-img.char-m2 {
+  scale: 0.82;
+  transform-origin: center bottom;
+}
+
+/* 'ㅇㅇ이는 공부하는 중...' 말풍선: 모바일에서 잘리지 않게 두 줄까지 */
+@media (max-width: 599px) {
+  .speech-bubble {
+    white-space: normal;
+    text-overflow: clip;
+    overflow: visible;
+    word-break: keep-all;
+    text-align: center;
+    line-height: 1.3;
+    padding: 6px 9px;
+    border-radius: 12px;
+  }
+}
+
+/* 승주 루틴: 스킵 입력 */
+.shortcut-skip {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.shortcut-skip-guide {
+  font-size: 13px;
+  color: #646462;
+  text-align: center;
+}
+
+.shortcut-skip-guide b {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.shortcut-skip input {
+  width: 100%;
+  padding: 12px 14px;
+  border: none;
+  border-radius: 12px;
+  background: #f3f2ef;
+  font-family: inherit;
+  font-size: 15px;
+  color: var(--ink);
+  text-align: center;
+  outline: none;
+}
+
+/* 홈: 라이브 시뮬레이션 토글 */
+.demo-live-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+}
+
+.demo-live-text {
+  font-size: 14px;
+  font-weight: 500;
+  color: #646462;
+}
+
+/* 토스트 알림 */
+.app-toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+  z-index: 300;
+  transform: translate(-50%, 12px);
+  padding: 12px 18px;
+  border-radius: 999px;
+  background: rgba(25, 25, 25, 0.92);
+  color: #faf9f6;
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity 0.2s,
+    transform 0.2s;
+}
+
+.app-toast.show {
+  opacity: 1;
+  transform: translate(-50%, 0);
 }

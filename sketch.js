@@ -194,6 +194,10 @@ const DEFAULT_CALENDAR = {
 // 2. 앱 전역 상태 변수
 // ==========================================
 let shared = null;
+// 프로필 · 응원 메시지는 자주 바뀌는 메인 공유 데이터와 따로 저장
+// (메인 데이터는 접속한 사람들이 1초마다 고쳐 써서, 한 번만 쓰는 값이 덮여 사라짐)
+let profilesStore = null; // { "id": { nickname, photo } }
+let cheersStore = null; // { "받는사람 id": { "세션": [ ... ] } }
 let my = null;
 let guests = [];
 
@@ -283,19 +287,30 @@ function connectPartyAsync() {
       },
     );
 
-    shared = partyLoadShared("shared", {
+    // 주의: p5.party 는 기본값을 넘기면, 방에 처음 들어온 사람(호스트)이 접속할 때마다
+    // 공유 데이터를 기본값으로 "덮어씀" → 프로필 사진·캘린더·응원 메시지가 날아감.
+    // 그래서 기본값 없이 불러온 뒤, 비어 있는 항목만 채움.
+    const SHARED_DEFAULTS = {
       shadows: structuredClone(DEFAULT_SHADOWS),
       calendar: structuredClone(DEFAULT_CALENDAR),
       calColors: Object.fromEntries(MEMBERS.map((m) => [m.id, m.cal])),
-      cheers: {},
-      profiles: {},
       lastSeen: structuredClone(DEFAULT_LAST_SEEN),
       vocab: structuredClone(DEFAULT_VOCAB),
       liveCheckTrigger: 0,
       liveBreakMessage: null,
       liveSharedSessions: 3,
       liveSetupPin: null,
+    };
+    shared = partyLoadShared("shared", undefined, (loaded) => {
+      Object.entries(SHARED_DEFAULTS).forEach(([key, value]) => {
+        if (loaded[key] === undefined) loaded[key] = value;
+      });
+      refreshProfiles(true);
+      refreshCalendarColors(true);
     });
+
+    profilesStore = partyLoadShared("fromo_profiles", undefined, () => refreshProfiles(true));
+    cheersStore = partyLoadShared("fromo_cheers");
 
     my = partyLoadMyShared({
       memberId: null,
@@ -541,7 +556,7 @@ function skipGateForFocus() {
 MEMBERS.forEach((m) => (m.baseName = m.name));
 
 function getProfile(id) {
-  return shared?.profiles?.[String(id)] || {};
+  return profilesStore?.[String(id)] || {};
 }
 
 function avatarStyle(m) {
@@ -590,11 +605,10 @@ function renderProfile() {
 }
 
 function ensureMyProfile() {
-  if (!shared) return null;
-  if (!shared.profiles || typeof shared.profiles !== "object") shared.profiles = {};
+  if (!profilesStore) return null;
   const k = String(myId);
-  if (!shared.profiles[k]) shared.profiles[k] = {};
-  return shared.profiles[k];
+  if (!profilesStore[k]) profilesStore[k] = {};
+  return profilesStore[k];
 }
 
 // 닉네임 칸을 누르면 비워서 안내 문구(회색)가 보이게, 아무것도 안 쓰고 나가면 원래 이름으로
@@ -670,7 +684,7 @@ function renderTabBars() {
     const active = bar.dataset.active;
     bar.innerHTML = TAB_ITEMS.map(
       (t) =>
-        `<button type="button" class="tab-btn ${t.key === active ? "active" : ""}" aria-label="${t.label}" onclick="${t.action}">${TAB_ICON_SRC[t.key] ? `<img src="${TAB_ICON_SRC[t.key]}" alt="">` : t.icon}</button>`,
+        `<button type="button" class="tab-btn tab-${t.key} ${t.key === active ? "active" : ""}" aria-label="${t.label}" onclick="${t.action}">${TAB_ICON_SRC[t.key] ? `<img src="${TAB_ICON_SRC[t.key]}" alt="">` : t.icon}</button>`,
     ).join("");
   });
 }
@@ -895,7 +909,7 @@ function stopCam() {
   }
   poses = [];
   hands = [];
-  document.getElementById("webcam-box").classList.remove("visible");
+  document.getElementById("webcam-box").classList.remove("visible", "passed");
   const badge = document.getElementById("cam-status");
   badge.classList.remove("on");
   badge.innerHTML = '<div class="dot"></div> 웹캠 OFF';
@@ -913,6 +927,7 @@ function checkBodyPose(pose) {
     if (!faceDetected) {
       faceDetected = true;
       document.getElementById("cam-prompt").innerText = "착석 확인 완료";
+      document.getElementById("webcam-box")?.classList.add("passed");
       // 확인 문구를 잠깐 보여 준 뒤 검문 종료
       clearTimeout(camTimer);
       camTimer = setTimeout(finishCheck, 900);
@@ -963,7 +978,7 @@ function checkBodyPose(pose) {
       if (Date.now() - stretchState.postureAt >= 5000 && !stretchState.passed) {
         stretchState.passed = true;
         document.getElementById("stretch-step-posture").classList.add("done");
-        finishCurrentModule();
+        flashCamPassed(finishCurrentModule);
       }
     } else if (Math.abs(tilt) < 0.18 && (roll === null || Math.abs(roll) < 10) && lift >= 0.42) {
       stretchState.postureAt = Date.now();
@@ -1196,7 +1211,7 @@ function renderFingerTarget() {
 }
 
 function checkFingerCount(detected) {
-  if (gatePassed || detected.length < 2) return;
+  if (gatePassed || fingerCountState.done || detected.length < 2) return;
   // 화면(좌우 반전) 기준 왼쪽 손 = 내 왼손
   const sorted = [...detected].sort((a, b) => (width - a.keypoints[0].x) - (width - b.keypoints[0].x));
   const l = countExtendedFingers(sorted[0]);
@@ -1210,7 +1225,8 @@ function checkFingerCount(detected) {
         const sec = ((Date.now() - fingerCountState.startedAt) / 1000).toFixed(1);
         const prog = document.getElementById("finger-count-progress");
         if (prog) prog.innerText = `통과! ${sec}초 걸렸어요`;
-        finishCurrentModule();
+        fingerCountState.done = true;
+        flashCamPassed(finishCurrentModule);
       } else {
         nextFingerTarget();
       }
@@ -1218,6 +1234,12 @@ function checkFingerCount(detected) {
   } else {
     fingerCountState.holdFrames = Math.max(0, fingerCountState.holdFrames - 1);
   }
+}
+
+// 통과하면 카메라 칸을 잠깐 초록색으로 보여 준 뒤 다음으로
+function flashCamPassed(next) {
+  document.getElementById("webcam-box")?.classList.add("passed");
+  setTimeout(next, 700);
 }
 
 function forcePassCam() {
@@ -1296,6 +1318,8 @@ function launchActivityModule(type, phase) {
     const msg = document.getElementById("shortcut-status-msg");
     msg.innerText = "저장 대기 중";
     msg.style.color = "#6B7280";
+    const skipInp = document.getElementById("shortcut-skip-input");
+    if (skipInp) skipInp.value = "";
   } else if (mode === "VOCAB") {
     heading.innerText = "영단어 복습 테스트";
     document.getElementById("module-vocab").style.display = "flex";
@@ -1440,6 +1464,14 @@ function passShortcut() {
   msg.innerText = "저장 완료";
   msg.style.color = "#10B981";
   setTimeout(finishCurrentModule, 400);
+}
+
+// 승주 루틴 대체: "스킵합니다"를 정확히 입력하면 통과
+function checkShortcutSkip(input) {
+  if (input.value.replace(/\s+/g, "") === "스킵합니다") {
+    input.blur();
+    passShortcut();
+  }
 }
 
 function buildVocabQuiz() {
@@ -2359,7 +2391,7 @@ function renderStudyRoom() {
         <div class="speech-bubble" id="speech-bubble-${m.id}">${withSubject(m.name)} 공부하는 중...</div>
         <div class="seat-main-row">
           <div class="char-desk-unit">
-            <img class="char-img" src="${isGhost ? m.ghostChar : m.char}" alt="${m.name} 캐릭터" draggable="false" />
+            <img class="char-img char-m${m.id}" src="${isGhost ? m.ghostChar : m.char}" alt="${m.name} 캐릭터" draggable="false" />
           </div>
           <div class="vertical-gauge-track" id="v-gauge-track-${m.id}">
             <div class="vertical-gauge-fill" id="v-gauge-fill-${m.id}" style="background:${fillBg};"></div>
@@ -2406,6 +2438,7 @@ function tickTimers() {
 
     if (
       checksDone < 3 &&
+      timeLeft > 0 &&
       timeLeft <= checkPoints[checksDone] &&
       camMode === "OFF"
     ) {
@@ -2613,8 +2646,6 @@ function openBreak() {
   switchScreen("screen-break");
   renderStepBlocks("break-step-blocks", "BREAK");
   closeCheerComposer();
-  const toast = document.getElementById("msg-saved-toast");
-  if (toast) toast.hidden = true;
 
   const cards = getYellowCards();
   const vBox = document.getElementById("verdict-box");
@@ -2655,7 +2686,7 @@ function latestPerSender(list) {
 }
 
 function takeCheersForMe(sessionNo) {
-  const box = shared?.cheers?.[String(myId)];
+  const box = cheersStore?.[String(myId)];
   const list = box?.[String(sessionNo)];
   if (!Array.isArray(list) || !list.length) return [];
   const copy = latestPerSender(JSON.parse(JSON.stringify(list)));
@@ -2766,8 +2797,6 @@ function openCheerComposer(id) {
   document.getElementById("cheer-title").innerText = `${MEMBERS[id].name}에게 응원 메시지`;
   document.getElementById("my-break-msg-input").value = "";
   clearDrawPad();
-  const toast = document.getElementById("msg-saved-toast");
-  if (toast) toast.hidden = true;
   box.hidden = false;
   renderBreakRoom();
   setTimeout(() => document.getElementById("my-break-msg-input")?.focus(), 30);
@@ -2911,15 +2940,14 @@ function sendCheer() {
   const shape = [];
   const toId = cheerTargetId;
 
-  if (shared) {
+  if (cheersStore) {
     // 받는 친구의 같은 세션 쉬는 시간에 보이도록 보관
-    if (!shared.cheers || typeof shared.cheers !== "object") shared.cheers = {};
     const to = String(toId);
     const ses = String(currentSession);
-    if (!shared.cheers[to]) shared.cheers[to] = {};
+    if (!cheersStore[to]) cheersStore[to] = {};
     // 같은 친구에게 같은 세션 메시지는 최근 1개만 보관 (예전 것은 지움)
-    const prev = Array.isArray(shared.cheers[to][ses]) ? shared.cheers[to][ses] : [];
-    shared.cheers[to][ses] = prev
+    const prev = Array.isArray(cheersStore[to][ses]) ? cheersStore[to][ses] : [];
+    cheersStore[to][ses] = prev
       .filter((c) => c.from !== myId)
       .concat([{ from: myId, msg: finalMsg, img, at: Date.now() }]);
 
@@ -2939,17 +2967,25 @@ function sendCheer() {
 
   cheersSentThisBreak.add(toId);
   closeCheerComposer();
-  const toast = document.getElementById("msg-saved-toast");
-  if (toast) {
-    toast.innerText = `${MEMBERS[toId].name}에게 보냈어요`;
-    toast.hidden = false;
-  }
+  showToast(`${MEMBERS[toId].name}에게 보냈어요`);
+}
+
+// 화면 아래에 잠깐 떴다 사라지는 알림
+let toastTimer = null;
+function showToast(text) {
+  const t = document.getElementById("msg-saved-toast");
+  if (!t) return;
+  t.innerText = text;
+  t.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove("show"), 2000);
 }
 
 // ==========================================
 // 11. 완주, 대기방 & 실시간 동기화 유틸
 // ==========================================
 function openLobby() {
+  stopCam();
   state = "LIVE_LOBBY";
   lobbyLock = false;
   lobbyChoice = "STOP";
@@ -3096,6 +3132,7 @@ function syncLobby() {
 }
 
 function openComplete() {
+  stopCam();
   state = "COMPLETE";
   lastWallTime = Date.now();
   switchScreen("screen-complete");
@@ -3117,13 +3154,16 @@ function toggleDemoFriend() {
     const other = MEMBERS.find((m) => m.id !== myId);
     demoFriendId = other.id;
     if (shared?.lastSeen) shared.lastSeen[demoFriendId] = fmtNow();
-    btn.classList.add("active");
-    btn.innerText = `🟢 ${other.name} 라이브 중`;
+    const code = other.name.charCodeAt(other.name.length - 1) - 0xac00;
+    const and = code >= 0 && code <= 11171 && code % 28 !== 0 ? "과" : "와";
+    btn.innerText = `${other.name}${and} 라이브 중`;
   } else {
     demoFriendId = null;
-    btn.classList.remove("active");
-    btn.innerText = "🟢 라이브 시뮬레이션";
+    btn.innerText = "라이브 시뮬레이션";
   }
+  // 토글 표시와 실제 상태를 맞춤
+  const sw = document.getElementById("demo-live-input");
+  if (sw) sw.checked = demoFriendId !== null;
   syncRoomState();
 }
 
@@ -3278,6 +3318,8 @@ function switchScreen(id) {
   // 휴대폰 상단(상태 표시줄 · 주소창) 색을 화면 배경과 맞춤
   const themeMeta = document.getElementById("theme-color-meta");
   if (themeMeta) themeMeta.setAttribute("content", id === "screen-account-select" ? "#ff4d4d" : "#faf9f6");
+  // 로그인(계정 선택) 화면일 때는 페이지 전체 배경을 그라데이션으로 (따로 떠 있는 층이 아니라 바탕 자체)
+  document.documentElement.classList.toggle("is-login", id === "screen-account-select");
   const collab = document.getElementById("live-setup-collab-layer");
 
   if (collab) {

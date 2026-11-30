@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ko">
+<html lang="ko" class="is-login">
   <head>
     <link
       rel="stylesheet"
@@ -156,6 +156,9 @@
         </div>
 
 
+    <!-- 토스트 알림 -->
+    <div class="app-toast" id="msg-saved-toast" role="status" aria-live="polite"></div>
+
     <!-- 데모용 버튼 (화면 아래쪽) -->
     <div class="demo-dock" id="demo-dock" style="display: none" aria-label="데모 버튼">
       <span class="dock-chip" id="party-conn-badge">연결 중...</span>
@@ -236,14 +239,11 @@
               </button>
 
               <div class="start-sub-links">
-                <button
-                  type="button"
-                  class="btn-text"
-                  id="btn-demo-live"
-                  onclick="toggleDemoFriend()"
-                >
-                  🟢 라이브 시뮬레이션
-                </button>
+                <label class="demo-live-toggle" for="demo-live-input">
+                  <span class="demo-live-text" id="btn-demo-live">라이브 시뮬레이션</span>
+                  <input type="checkbox" id="demo-live-input" class="switch-input" onchange="toggleDemoFriend()" />
+                  <span class="switch" aria-hidden="true"></span>
+                </label>
               </div>
             </div>
           </div>
@@ -555,7 +555,6 @@
             </div>
           </div>
 
-          <div class="cheer-toast" id="msg-saved-toast" hidden>전송됨</div>
 
           <button
             type="button"
@@ -634,6 +633,11 @@
             </div>
             <div id="shortcut-status-msg" class="ctrls-status-msg">
               저장 대기 중
+            </div>
+            <!-- 컴퓨터로 작업 중이 아닐 때: "스킵합니다"를 입력하면 통과 -->
+            <div class="shortcut-skip">
+              <p class="shortcut-skip-guide">컴퓨터로 작업 중이 아니라면 <b>스킵합니다</b>를 입력해 주세요</p>
+              <input type="text" id="shortcut-skip-input" placeholder="스킵합니다" autocomplete="off" oninput="checkShortcutSkip(this)" />
             </div>
           </div>
 
@@ -1078,9 +1082,6 @@
         </div>
 
         <div class="cam-overlay-text" id="cam-prompt">확인 중...</div>
-        <button type="button" class="btn-force-pass" onclick="forcePassCam()">
-          패스 (테스트)
-        </button>
       </div>
     </main>
 
