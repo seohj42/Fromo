@@ -2377,7 +2377,11 @@ function addPauseLine(memberId, pct, title) {
 }
 
 // 라이브 일시정지: 둘 다 '집중 재개'를 눌러야(2/2) 다시 시작
+// 일시정지마다 번호(pauseId)를 붙여서, 이미 같이 재개한 일시정지 때문에 다시 멈추지 않게 함
 let resumeReady = false;
+let lastCheckEventsKey = "";
+let activePauseId = 0; // 지금 진행 중인 일시정지 번호
+let lastResumedPauseId = 0; // 마지막으로 재개를 마친 일시정지 번호
 
 function resetResumeUI() {
   resumeReady = false;
@@ -2395,6 +2399,7 @@ function pauseWork() {
   isPaused = true;
   pauseSec = 0;
   lastWallTime = Date.now();
+  activePauseId = Date.now();
   resetResumeUI();
 
   const box = document.getElementById("pause-reason-box");
@@ -2413,11 +2418,12 @@ function pauseWork() {
   );
 }
 
-function syncPartnerPause(name) {
+function syncPartnerPause(name, pauseId) {
   if (isPaused) return;
   isPaused = true;
   pauseSec = 0;
   lastWallTime = Date.now();
+  activePauseId = pauseId || Date.now();
   resetResumeUI();
 
   const box = document.getElementById("pause-reason-box");
@@ -2466,8 +2472,11 @@ function checkLiveResume() {
   const guest = Array.isArray(guests) ? guests.find((g) => g.memberId === partnerId) : null;
   // 친구가 준비됐거나, 이미 재개했으면(내가 마지막으로 누른 경우) 준비된 것으로 봄
   const partnerReady =
-    demoFriendId === partnerId || guest?.resumeReady === true || (guest && guest.isPaused === false);
-  const count = (resumeReady ? 1 : 0) + (partnerReady && (resumeReady || guest?.resumeReady) ? 1 : 0);
+    demoFriendId === partnerId ||
+    (guest && guest.resumeReadyId === activePauseId) ||
+    (guest && guest.lastResumedPauseId === activePauseId) ||
+    (guest && guest.isPaused === false && guest.pauseId !== activePauseId);
+  const count = (resumeReady ? 1 : 0) + (partnerReady ? 1 : 0);
   const ready = document.getElementById("pause-ready");
   if (ready) {
     ready.hidden = false;
@@ -2477,6 +2486,7 @@ function checkLiveResume() {
 }
 
 function finishResume() {
+  lastResumedPauseId = activePauseId;
   const box = document.getElementById("pause-reason-box");
   if (box.dataset.partnerPaused === "true") {
     clearPartnerPause();
@@ -2508,7 +2518,7 @@ function startCheck(fromPartner = false) {
 
   checkMissRecorded = false;
   facePresentFrames = 0;
-  startCam("RANDOM_CHECK", `불시 검문 (${checksDone + 1}/3)`);
+  startCam("RANDOM_CHECK", "");
   clearTimeout(camTimer);
   // 검문은 얼굴이 확인될 때까지 계속됨 (시간이 지났다고 카메라를 끄지 않음)
   // 대신 인식이 시작되고 10초 안에 자리에 없으면 '집중 실패'로 한 번 기록해 둠
@@ -3210,7 +3220,17 @@ function syncRoomState() {
     my.cursorX = cursorPos.x;
     my.cursorY = cursorPos.y;
     my.brainGymPassed = gatePassed;
+    // 바뀌었을 때만 보냄 (매번 새 배열을 쓰면 불필요하게 계속 전송됨)
+    const evs = state === "WORK" ? sessionEvents.filter((ev) => ev.type === "PASS" || ev.type === "MISS") : [];
+    const evKey = JSON.stringify(evs);
+    if (evKey !== lastCheckEventsKey) {
+      lastCheckEventsKey = evKey;
+      my.checkEvents = evs;
+    }
     my.resumeReady = resumeReady;
+    my.resumeReadyId = resumeReady ? activePauseId : my.resumeReadyId || 0;
+    my.pauseId = isPaused ? activePauseId : my.pauseId || 0;
+    my.lastResumedPauseId = lastResumedPauseId;
     my.setStartedAt = setStartedAt;
     my.session = currentSession;
     my.timeLeft = timeLeft;
@@ -3264,10 +3284,30 @@ function syncRoomState() {
           : null;
         if (guest?.isLiveStudying) {
           fillEl.style.width = gaugeWidth(guest.progressPct || 0);
+          // 친구의 불시검문 결과(통과 · 실패)도 친구 바에 점으로 표시
+          (guest.checkEvents || []).forEach((ev, idx) => {
+            const dotId = `live-ev-${m.id}-${currentSession}-${idx}`;
+            if (!document.getElementById(dotId))
+              addTrackDot(
+                m.id,
+                ev.pct,
+                ev.type === "MISS" ? "#FF4D4D" : "#10B981",
+                `${m.name}: ${ev.label}`,
+                dotId,
+              );
+          });
           bubbleEl.innerText = guest.isPaused
             ? `${subj} 일시정지 중...`
             : `${subj} 공부하는 중...`;
-          if (guest.isPaused && !isPaused) syncPartnerPause(m.name);
+          // 친구의 '새' 일시정지일 때만 따라 멈춤 (이미 같이 재개한 일시정지는 무시)
+          if (
+            guest.isPaused &&
+            !isPaused &&
+            guest.pauseId &&
+            guest.pauseId !== lastResumedPauseId &&
+            guest.lastResumedPauseId !== guest.pauseId
+          )
+            syncPartnerPause(m.name, guest.pauseId);
         } else if (demoFriendId === m.id) {
           fillEl.style.width = gaugeWidth(myPct);
           bubbleEl.innerText = isPaused

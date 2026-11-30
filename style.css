@@ -3803,3 +3803,8 @@ body {
 .lobby-footer-row {
   justify-content: flex-end;
 }
+
+/* 안내 문구가 없을 때는 카메라 아래 글자 줄을 숨김 */
+.cam-overlay-text:empty {
+  display: none;
+}
