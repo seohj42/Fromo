@@ -251,15 +251,6 @@ let gatePassed = false;
 let stretchState = { leftDone: false, rightDone: false, holdFrames: 0 };
 let shortcutDone = false;
 let quizWords = [];
-let traceState = {
-  leftShape: [],
-  rightShape: [],
-  leftDone: [],
-  rightDone: [],
-  leftTrail: [],
-  rightTrail: [],
-};
-let fingerState = { step1Frames: 0, step1Done: false, step2Frames: 0 };
 
 let lobbyChoice = "STOP";
 let lobbyPos = { x: 25, y: 48 };
@@ -346,6 +337,7 @@ let hands = [];
 let camMode = "OFF";
 let camTimer = null;
 let faceDetected = false;
+let facePresentFrames = 0;
 let bgVisionTimer = null;
 
 function setup() {
@@ -364,6 +356,7 @@ function setup() {
   updateEndTime();
   initDrawPad();
   initLobbyDrag();
+  initCamDrag();
   initCursorTrack();
   initShortcutKey();
 
@@ -581,6 +574,7 @@ function refreshProfiles(force = true) {
   const sw = document.getElementById("current-user-swatch");
   if (sw && me) sw.style.cssText = avatarStyle(me);
   if (state === "PROFILE") renderProfile();
+  if (state === "LIVE_LOBBY" && partnerId !== null) renderLobbyTokens();
   if (state === "CALENDAR") renderCalendar();
 }
 
@@ -701,18 +695,7 @@ function renderCamFrame() {
   image(video, 0, 0, width, height);
   pop();
 
-  if (camMode === "DUAL_TRACE") {
-    drawTraceOverlay();
-    if (hands.length > 0) {
-      drawKeypoints(hands.flatMap((h) => h.keypoints));
-      checkDualTrace(hands);
-    }
-  } else if (camMode === "FINGER_SWITCH") {
-    if (hands.length > 0) {
-      drawKeypoints(hands.flatMap((h) => h.keypoints));
-      checkFingerSwitch(hands);
-    }
-  } else if (camMode === "FINGER_COUNT") {
+  if (camMode === "FINGER_COUNT") {
     if (hands.length > 0) {
       drawKeypoints(hands.flatMap((h) => h.keypoints));
       checkFingerCount(hands);
@@ -742,7 +725,9 @@ function startCam(mode, promptText) {
   badge.innerHTML = '<div class="dot"></div> 웹캠 ON';
 
   // 두뇌체조 때는 카메라를 화면 가운데에 크게
-  document.getElementById("webcam-box").classList.toggle("is-center", mode === "FINGER_COUNT");
+  const camBox = document.getElementById("webcam-box");
+  camBox.classList.toggle("is-center", mode === "FINGER_COUNT");
+  requestAnimationFrame(() => applyCamPos(camBox));
   // 카메라 화면은 공유하지 않음 (개인정보): 내 카메라 칸만 보여 줌
 
   const attachDetectors = () => {
@@ -750,7 +735,7 @@ function startCam(mode, promptText) {
     if (bodyPose && bodyPose.detectStop) bodyPose.detectStop();
     if (handPose && handPose.detectStop) handPose.detectStop();
 
-    const isHand = ["DUAL_TRACE", "FINGER_SWITCH", "FINGER_COUNT"].includes(mode);
+    const isHand = mode === "FINGER_COUNT";
     if (isHand) {
       if (!handPose && typeof ml5 !== "undefined" && ml5.handPose) {
         handPose = ml5.handPose({ maxHands: 2 }, () =>
@@ -923,7 +908,17 @@ function checkBodyPose(pose) {
   const lSh = pose.keypoints.find((k) => k.name === "left_shoulder");
   const rSh = pose.keypoints.find((k) => k.name === "right_shoulder");
 
-  if (camMode === "RANDOM_CHECK" && nose?.confidence > 0.4) {
+  if (camMode === "RANDOM_CHECK") {
+    // 코와 눈이 함께, 몇 프레임 연속으로 잡혀야 '자리에 있음'으로 봄 (배경을 사람으로 잘못 보는 것 방지)
+    const eyeL = pose.keypoints.find((k) => k.name === "left_eye");
+    const eyeR = pose.keypoints.find((k) => k.name === "right_eye");
+    const seen =
+      nose?.confidence > 0.5 && (eyeL?.confidence > 0.5 || eyeR?.confidence > 0.5);
+    facePresentFrames = seen ? facePresentFrames + 1 : 0;
+    if (facePresentFrames < 4) return;
+  }
+
+  if (camMode === "RANDOM_CHECK") {
     if (!faceDetected) {
       faceDetected = true;
       document.getElementById("cam-prompt").innerText = "착석 확인 완료";
@@ -1013,159 +1008,6 @@ function fitShapePoint(pt, box) {
   };
 }
 
-function traceBox(isLeft) {
-  return {
-    x: isLeft ? 8 : width * 0.52,
-    y: 34,
-    w: width * 0.46,
-    h: height * 0.72,
-  };
-}
-
-function drawTraceOverlay() {
-  stroke(255, 255, 255, 90);
-  strokeWeight(1.5);
-  line(width / 2, 10, width / 2, height - 10);
-
-  const renderTarget = (pts, doneArr, box, dotColor) => {
-    if (!pts.length) return;
-    noFill();
-    stroke(255, 255, 255, 180);
-    strokeWeight(3);
-    beginShape();
-    for (const pt of pts) {
-      const p = fitShapePoint(pt, box);
-      vertex(p.x, p.y);
-    }
-    endShape();
-
-    noStroke();
-    pts.forEach((pt, i) => {
-      const p = fitShapePoint(pt, box);
-      fill(doneArr[i] ? "#10B981" : dotColor);
-      circle(p.x, p.y, doneArr[i] ? 8 : 6);
-    });
-  };
-
-  renderTarget(traceState.leftShape, traceState.leftDone, traceBox(true), "#FF4D4D");
-  renderTarget(traceState.rightShape, traceState.rightDone, traceBox(false), "#3B82F6");
-
-  const renderTrail = (trail, col) => {
-    if (trail.length < 2) return;
-    noFill();
-    stroke(col);
-    strokeWeight(3.5);
-    beginShape();
-    for (const p of trail) vertex(p.x, p.y);
-    endShape();
-  };
-  renderTrail(traceState.leftTrail, "#10B981");
-  renderTrail(traceState.rightTrail, "#60A5FA");
-}
-
-function checkDualTrace(detected) {
-  if (gatePassed) return;
-
-  for (const h of detected) {
-    const tip = h.keypoints[8];
-    if (!tip) continue;
-    const fx = width - tip.x;
-    const fy = tip.y;
-
-    const isLeft = fx < width / 2;
-    const trail = isLeft ? traceState.leftTrail : traceState.rightTrail;
-    const shape = isLeft ? traceState.leftShape : traceState.rightShape;
-    const done = isLeft ? traceState.leftDone : traceState.rightDone;
-    const box = traceBox(isLeft);
-
-    trail.push({ x: fx, y: fy });
-    if (trail.length > 45) trail.shift();
-
-    shape.forEach((pt, i) => {
-      const p = fitShapePoint(pt, box);
-      if (dist(fx, fy, p.x, p.y) < 28) done[i] = true;
-    });
-  }
-
-  const lPct = traceState.leftShape.length
-    ? Math.round(
-        (traceState.leftDone.filter(Boolean).length /
-          traceState.leftShape.length) *
-          100,
-      )
-    : 0;
-  const rPct = traceState.rightShape.length
-    ? Math.round(
-        (traceState.rightDone.filter(Boolean).length /
-          traceState.rightShape.length) *
-          100,
-      )
-    : 0;
-
-  document.getElementById("dual-trace-progress").innerText =
-    `왼손 ${lPct}% · 오른손 ${rPct}%`;
-  if (lPct >= 75 && rPct >= 75) finishCurrentModule();
-}
-
-function getThumbPinkyState(hand) {
-  const wrist = hand.keypoints[0];
-  const thumbTip = hand.keypoints[4];
-  const thumbIp = hand.keypoints[3];
-  const indexMcp = hand.keypoints[5];
-  const pinkyMcp = hand.keypoints[17];
-
-  const scale = Math.max(25, dist(wrist.x, wrist.y, indexMcp.x, indexMcp.y));
-  const thumbOut =
-    dist(thumbTip.x, thumbTip.y, pinkyMcp.x, pinkyMcp.y) > scale * 1.05 &&
-    dist(thumbTip.x, thumbTip.y, thumbIp.x, thumbIp.y) > scale * 0.22;
-
-  const idxOut = hand.keypoints[8].y < hand.keypoints[6].y - 6;
-  const midOut = hand.keypoints[12].y < hand.keypoints[10].y - 6;
-  const rngOut = hand.keypoints[16].y < hand.keypoints[14].y - 6;
-  const pnkOut = hand.keypoints[20].y < hand.keypoints[18].y - 6;
-
-  return {
-    thumbOnly: thumbOut && !idxOut && !midOut && !rngOut && !pnkOut,
-    pinkyOnly: pnkOut && !idxOut && !midOut && !rngOut,
-  };
-}
-
-function checkFingerSwitch(detected) {
-  if (gatePassed || detected.length < 2) return;
-
-  const sorted = [...detected].sort(
-    (a, b) => width - a.keypoints[0].x - (width - b.keypoints[0].x),
-  );
-  const left = getThumbPinkyState(sorted[0]);
-  const right = getThumbPinkyState(sorted[sorted.length - 1]);
-  const progEl = document.getElementById("finger-switch-progress");
-
-  if (!fingerState.step1Done) {
-    if (left.thumbOnly && right.pinkyOnly) {
-      fingerState.step1Frames++;
-      progEl.innerText = `1단계 인식 중 (${Math.min(100, Math.round((fingerState.step1Frames / 12) * 100))}%)`;
-      if (fingerState.step1Frames >= 12) {
-        fingerState.step1Done = true;
-        document
-          .getElementById("finger-step-1-card")
-          .classList.replace("active", "done");
-        document.getElementById("finger-step-2-card").classList.add("active");
-        progEl.innerText =
-          "2단계: 반대로 바꿔주세요! (왼손 새끼 · 오른손 엄지)";
-      }
-    }
-  } else if (left.pinkyOnly && right.thumbOnly) {
-    fingerState.step2Frames++;
-    progEl.innerText = `2단계 인식 중 (${Math.min(100, Math.round((fingerState.step2Frames / 12) * 100))}%)`;
-    if (fingerState.step2Frames >= 12) {
-      document
-        .getElementById("finger-step-2-card")
-        .classList.replace("active", "done");
-      finishCurrentModule();
-    }
-  }
-}
-
 // ------------------------------------------
 // 두뇌체조: 화면에 뜬 숫자만큼 양손 손가락 펴기 (빠르게 3번 성공하면 통과)
 // ------------------------------------------
@@ -1237,6 +1079,52 @@ function checkFingerCount(detected) {
 }
 
 // 통과하면 카메라 칸을 잠깐 초록색으로 보여 준 뒤 다음으로
+// ------------------------------------------
+// 카메라 창을 손가락/마우스로 끌어서 옮기기 (유튜브 작은 창처럼)
+// 옮긴 위치는 이번 접속 동안 기억
+// ------------------------------------------
+let camDragPos = null; // { x, y } 왼쪽 위 기준(px)
+
+function applyCamPos(box) {
+  if (!camDragPos) {
+    ["left", "top", "right", "bottom", "transform"].forEach((p) => box.style.removeProperty(p));
+    return;
+  }
+  const r = box.getBoundingClientRect();
+  const x = Math.min(Math.max(8, camDragPos.x), window.innerWidth - r.width - 8);
+  const y = Math.min(Math.max(8, camDragPos.y), window.innerHeight - r.height - 8);
+  box.style.setProperty("left", `${x}px`, "important");
+  box.style.setProperty("top", `${y}px`, "important");
+  box.style.setProperty("right", "auto", "important");
+  box.style.setProperty("bottom", "auto", "important");
+  box.style.setProperty("transform", "none", "important");
+}
+
+function initCamDrag() {
+  const box = document.getElementById("webcam-box");
+  if (!box) return;
+  let start = null;
+  box.addEventListener("pointerdown", (e) => {
+    if (e.target.closest("button, input")) return;
+    const r = box.getBoundingClientRect();
+    start = { px: e.clientX, py: e.clientY, x: r.left, y: r.top };
+    box.setPointerCapture(e.pointerId);
+    box.classList.add("dragging");
+  });
+  box.addEventListener("pointermove", (e) => {
+    if (!start) return;
+    camDragPos = { x: start.x + e.clientX - start.px, y: start.y + e.clientY - start.py };
+    applyCamPos(box);
+  });
+  const end = () => {
+    start = null;
+    box.classList.remove("dragging");
+  };
+  box.addEventListener("pointerup", end);
+  box.addEventListener("pointercancel", end);
+  window.addEventListener("resize", () => camDragPos && applyCamPos(box));
+}
+
 function flashCamPassed(next) {
   document.getElementById("webcam-box")?.classList.add("passed");
   setTimeout(next, 700);
@@ -1246,7 +1134,7 @@ function forcePassCam() {
   if (camMode === "RANDOM_CHECK") {
     faceDetected = true;
     finishCheck();
-  } else if (["STRETCH", "DUAL_TRACE", "FINGER_SWITCH", "FINGER_COUNT"].includes(camMode)) {
+  } else if (["STRETCH", "FINGER_COUNT"].includes(camMode)) {
     finishCurrentModule();
   }
 }
@@ -1324,113 +1212,13 @@ function launchActivityModule(type, phase) {
     heading.innerText = "영단어 복습 테스트";
     document.getElementById("module-vocab").style.display = "flex";
     buildVocabQuiz();
-  } else if (mode === "DUAL_TRACE") {
-    heading.innerText = "양손 다른 문양 따라 그리기";
-    document.getElementById("module-dual-trace").style.display = "flex";
-    setupDualShapes();
-    startCam("DUAL_TRACE", "양손 검지로 좌우 문양 따라 그리기");
-  } else if (mode === "FINGER_SWITCH") {
-    heading.innerText = "엄지 · 새끼손가락 엇갈려 펴기";
-    document.getElementById("module-finger-switch").style.display = "flex";
-    fingerState = { step1Frames: 0, step1Done: false, step2Frames: 0 };
-    const c1 = document.getElementById("finger-step-1-card");
-    const c2 = document.getElementById("finger-step-2-card");
-    c1.classList.add("active");
-    c1.classList.remove("done");
-    c2.classList.remove("active", "done");
-    document.getElementById("finger-switch-progress").innerText =
-      "1단계 손모양 인식 대기 중...";
-    startCam("FINGER_SWITCH", "그림의 손모양을 따라 해주세요");
   } else if (mode === "FINGER_COUNT") {
-    heading.innerText = "두뇌체조 · 양손 숫자 맞추기";
+    heading.innerText = "두뇌체조";
     document.getElementById("module-finger-count").style.display = "flex";
     fingerCountState = { round: 0, target: [0, 0], holdFrames: 0, startedAt: Date.now() };
     startCam("FINGER_COUNT", "");
     nextFingerTarget();
   }
-}
-
-function setupDualShapes() {
-  const shadows = getShadows();
-  const breakIdx = Math.max(0, currentSession - 1);
-
-  const myShape =
-    shadows[myId]?.breaks?.[breakIdx]?.shape?.length >= 3
-      ? shadows[myId].breaks[breakIdx].shape
-      : SHAPES.star;
-
-  let otherShape = SHAPES.circle;
-  let otherLabel = "기본 도형 (원)";
-
-  if (partnerId !== null && shared?.liveBreakMessage?.shape?.length >= 3) {
-    otherShape = shared.liveBreakMessage.shape;
-    otherLabel = `${MEMBERS[partnerId].name}의 문양`;
-  } else {
-    const other = MEMBERS.find(
-      (m) =>
-        m.id !== myId && shadows[m.id]?.breaks?.[breakIdx]?.shape?.length >= 3,
-    );
-    if (other) {
-      otherShape = shadows[other.id].breaks[breakIdx].shape;
-      otherLabel = `${other.name}의 문양`;
-    } else {
-      const defaults = [
-        { pts: SHAPES.circle, label: "기본 도형 (원)" },
-        { pts: SHAPES.triangle, label: "기본 도형 (삼각형)" },
-        { pts: SHAPES.star, label: "기본 도형 (별)" },
-      ];
-      const pick = defaults[currentSession % defaults.length];
-      otherShape = pick.pts;
-      otherLabel = pick.label;
-    }
-  }
-
-  const myOnLeft = Math.random() < 0.5;
-  traceState = {
-    leftShape: myOnLeft ? myShape : otherShape,
-    rightShape: myOnLeft ? otherShape : myShape,
-    leftDone: new Array((myOnLeft ? myShape : otherShape).length).fill(false),
-    rightDone: new Array((myOnLeft ? otherShape : myShape).length).fill(false),
-    leftTrail: [],
-    rightTrail: [],
-  };
-
-  document.getElementById("left-shape-tag").innerText = myOnLeft
-    ? "왼손: 내가 그린 문양"
-    : `왼손: ${otherLabel}`;
-  document.getElementById("right-shape-tag").innerText = myOnLeft
-    ? `오른손: ${otherLabel}`
-    : "오른손: 내가 그린 문양";
-  drawPreviewCanvas("left-shape-preview", traceState.leftShape, "#10B981");
-  drawPreviewCanvas("right-shape-preview", traceState.rightShape, "#3238B6");
-  document.getElementById("dual-trace-progress").innerText =
-    "왼손 0% · 오른손 0%";
-}
-
-function drawPreviewCanvas(canvasId, pts, color) {
-  const cnv = document.getElementById(canvasId);
-  if (!cnv || !pts.length) return;
-  const ctx = cnv.getContext("2d");
-  ctx.clearRect(0, 0, cnv.width, cnv.height);
-
-  const box = { x: 12, y: 10, w: cnv.width - 24, h: cnv.height - 20 };
-  ctx.beginPath();
-  pts.forEach((pt, i) => {
-    const { x, y } = fitShapePoint(pt, box);
-    if (i === 0) ctx.moveTo(x, y);
-    else ctx.lineTo(x, y);
-  });
-  ctx.strokeStyle = color;
-  ctx.lineWidth = 3.5;
-  ctx.lineCap = "round";
-  ctx.lineJoin = "round";
-  ctx.stroke();
-
-  const { x: sx, y: sy } = fitShapePoint(pts[0], box);
-  ctx.beginPath();
-  ctx.arc(sx, sy, 5, 0, Math.PI * 2);
-  ctx.fillStyle = "#FF4D4D";
-  ctx.fill();
 }
 
 function initShortcutKey() {
@@ -2153,8 +1941,9 @@ function updateEndTime() {
   }
 }
 
+// 라이브 중 '대기방'(타이머 설정 · 쉬는 시간 · 다음 세트 대기방): 친구 커서와 메모가 보임
 function isCollabState() {
-  return (state === "SETUP" || state === "BREAK") && partnerId !== null;
+  return ["SETUP", "BREAK", "LIVE_LOBBY"].includes(state) && partnerId !== null;
 }
 
 function initCursorTrack() {
@@ -2171,7 +1960,7 @@ function initCursorTrack() {
 // 라이브 중 타이머 설정 · 쉬는 시간: 빈 곳을 누르면 메모 입력
 function onCollabBgClick(e) {
   if (!isCollabState()) return;
-  if (e.target.closest?.("button, input, canvas, a, .figma-comment-input-box, .cheer-modal, .demo-dock"))
+  if (e.target.closest?.("button, input, canvas, a, .figma-comment-input-box, .cheer-modal, .demo-dock, .lobby-arena"))
     return;
   const box = document.getElementById("figma-comment-input-box");
   const inp = document.getElementById("figma-comment-input");
@@ -2327,11 +2116,8 @@ function startWork() {
   pauseCount = 0;
   sessionEvents = [];
 
-  checkPoints = [
-    Math.floor(activeWorkSec * 0.75),
-    Math.floor(activeWorkSec * 0.45),
-    Math.floor(activeWorkSec * 0.18),
-  ];
+  // 불시검문 3번: 세션을 세 구간으로 나눠 구간마다 무작위 시점 (매번 달라짐, 처음·끝 1분 제외)
+  checkPoints = randomCheckPoints(activeWorkSec);
 
   document.getElementById("work-timer").innerText = fmtTime(timeLeft);
   updateWorkBadges();
@@ -2446,6 +2232,8 @@ function tickTimers() {
     }
 
     if (timeLeft <= 0) {
+      // 세션이 끝날 때까지 얼굴이 확인되지 않은 검문은 '집중 실패'로 기록
+      if (camMode === "RANDOM_CHECK" && !faceDetected && !checkMissRecorded) recordCheckResult(false);
       saveShadowEvents();
       if (currentSession >= totalSessions) {
         if (getYellowCards() >= 2) enterGate(true);
@@ -2589,6 +2377,7 @@ function startCheck(fromPartner = false) {
   }
 
   checkMissRecorded = false;
+  facePresentFrames = 0;
   startCam("RANDOM_CHECK", `불시 검문 (${checksDone + 1}/3)`);
   clearTimeout(camTimer);
   // 검문은 얼굴이 확인될 때까지 계속됨 (시간이 지났다고 카메라를 끄지 않음)
@@ -2694,10 +2483,21 @@ function takeCheersForMe(sessionNo) {
   return copy;
 }
 
+// 이번 세션(나) / 친구의 같은 세션(가장 최근 기록) 불시검문 결과
+// → { checked: 검문 횟수, misses: 실패 횟수 }  기록이 없으면 null
+function getCheckSummary(id) {
+  if (id === myId) {
+    const events = sessionEvents.filter((ev) => ev.type === "PASS" || ev.type === "MISS");
+    return { checked: events.length, misses: missCount };
+  }
+  const rec = getShadows()[id]?.bySession?.[String(currentSession)];
+  if (!rec) return null;
+  const events = (rec.events || []).filter((ev) => ev.type === "PASS" || ev.type === "MISS");
+  return { checked: events.length, misses: events.filter((ev) => ev.type === "MISS").length };
+}
+
 function getMissCount(id) {
-  if (id === myId) return missCount;
-  const events = getShadows()[id]?.events || [];
-  return events.filter((ev) => ev.type === "MISS").length;
+  return getCheckSummary(id)?.misses || 0;
 }
 
 function renderBreakRoom() {
@@ -2709,8 +2509,11 @@ function renderBreakRoom() {
   room.dataset.seats = String(seats.length);
   room.innerHTML = seats.map((m) => {
     const isMe = m.id === myId;
-    const misses = getMissCount(m.id);
-    const status = misses > 0 ? `집중 ${misses}회 실패!` : "모두 통과";
+    const summary = getCheckSummary(m.id);
+    const misses = summary?.misses || 0;
+    // 실패가 있으면 횟수, 검문을 받고 모두 통과했으면 '모두 통과', 검문 기록이 없으면 '기록 없음'
+    const status = misses > 0 ? `집중 ${misses}회 실패!` : summary?.checked ? "모두 통과" : "기록 없음";
+    const statusCls = misses > 0 ? "is-miss" : summary?.checked ? "" : "is-none";
     const bubble = "";
     const sent = cheersSentThisBreak.has(m.id);
     const cta = isLive
@@ -2722,7 +2525,7 @@ function renderBreakRoom() {
       <div class="break-col">
         <div class="break-seat ${isMe ? "is-me" : "is-friend"} ${cheerTargetId === m.id ? "is-selected" : ""}">
           <img class="break-char" src="${m.char}" alt="${m.name} 캐릭터" draggable="false" />
-          <span class="break-status ${misses > 0 ? "is-miss" : ""}">${status}</span>
+          <span class="break-status ${statusCls}">${status}</span>
           ${bubble}
         </div>
         ${cta}
@@ -2934,7 +2737,8 @@ function sendCheer() {
   const msg = document.getElementById("my-break-msg-input").value.trim();
   if (!msg && !cheerPad.strokes.length) return;
 
-  const finalMsg = msg || `${currentSession}세션 화이팅!`;
+  // 글 없이 그림만 보내면 글은 비워 둠 (임의 문구를 넣지 않음)
+  const finalMsg = msg;
   // 그린 그림은 PNG 이미지 그대로 보냄
   const img = cheerPad.toImage();
   const shape = [];
@@ -2989,34 +2793,44 @@ function openLobby() {
   state = "LIVE_LOBBY";
   lobbyLock = false;
   lobbyChoice = "STOP";
-  lobbyPos = { x: 25, y: 48 };
+  lobbyPos = { x: 25, y: LOBBY_MY_Y };
   lastWallTime = Date.now();
   switchScreen("screen-live-lobby");
 
-  const me = MEMBERS[myId];
-  const pt = MEMBERS[partnerId];
-  const myAv = document.getElementById("my-token-avatar");
-  myAv.innerText = me.short;
-  myAv.style.borderColor = me.color;
-  myAv.style.background = me.bg;
-  myAv.style.color = me.color;
-  document.getElementById("my-token-name").innerText = `${me.name} (나)`;
-
-  const ptAv = document.getElementById("partner-token-avatar");
-  ptAv.innerText = pt.short;
-  ptAv.style.borderColor = pt.color;
-  ptAv.style.background = pt.bg;
-  ptAv.style.color = pt.color;
-  document.getElementById("partner-token-name").innerText = pt.name;
+  collabSince = Date.now();
+  lobbyPartnerSig = "";
+  lobbyPartnerMovedAt = Date.now();
+  renderLobbyTokens();
 
   document.getElementById("lobby-free-break-timer").innerText =
     fmtTime(freeBreakLeft);
   updateLobbyToken();
 }
 
+// 대기방 동그라미: 프로필 사진(없으면 계정 색) + 이름
+function renderLobbyTokens() {
+  const me = MEMBERS[myId];
+  const pt = MEMBERS[partnerId];
+  if (!me || !pt) return;
+  const myAv = document.getElementById("my-token-avatar");
+  myAv.innerText = getProfile(me.id).photo ? "" : me.short;
+  myAv.style.cssText = `${avatarStyle(me)} color:#faf9f6;`;
+  document.getElementById("my-token-name").innerText = `${me.name} (나)`;
+  const ptAv = document.getElementById("partner-token-avatar");
+  ptAv.innerText = getProfile(pt.id).photo ? "" : pt.short;
+  ptAv.style.cssText = `${avatarStyle(pt)} color:#faf9f6;`;
+  document.getElementById("partner-token-name").innerText = pt.name;
+}
+
+// 나는 위쪽 줄, 친구는 아래쪽 줄에 놓여서 같은 칸에 있어도 사진 · 이름이 겹치지 않음
+const LOBBY_MY_Y = 34;
+const LOBBY_PARTNER_Y = 72;
+let lobbyPartnerSig = "";
+let lobbyPartnerMovedAt = 0;
+
 function setLobbyChoice(choice) {
   lobbyChoice = choice;
-  lobbyPos = choice === "CONTINUE" ? { x: 75, y: 48 } : { x: 25, y: 48 };
+  lobbyPos = choice === "CONTINUE" ? { x: 75, y: LOBBY_MY_Y } : { x: 25, y: LOBBY_MY_Y };
   updateLobbyToken();
   syncLobby();
 }
@@ -3039,7 +2853,7 @@ function initLobbyDrag() {
     const r = arena.getBoundingClientRect();
     lobbyPos = {
       x: Math.max(12, Math.min(88, ((cx - r.left) / r.width) * 100)),
-      y: Math.max(24, Math.min(84, ((cy - r.top) / r.height) * 100)),
+      y: Math.max(18, Math.min(50, ((cy - r.top) / r.height) * 100)),
     };
     lobbyChoice = lobbyPos.x >= 50 ? "CONTINUE" : "STOP";
     updateLobbyToken();
@@ -3088,23 +2902,23 @@ function syncLobby() {
   const guest = Array.isArray(guests)
     ? guests.find((g) => g.memberId === partnerId)
     : null;
-  let pChoice = "STOP",
-    px = 25,
-    py = 68;
+  let pChoice = "STOP";
+  if (guest?.inLiveLobby) pChoice = guest.lobbyChoice || "STOP";
+  else if (demoFriendId === partnerId) pChoice = lobbyChoice;
+  const px = pChoice === "CONTINUE" ? 75 : 25;
+  const py = LOBBY_PARTNER_Y;
 
-  if (guest?.inLiveLobby) {
-    pChoice = guest.lobbyChoice || "STOP";
-    px =
-      typeof guest.lobbyX === "number"
-        ? guest.lobbyX
-        : pChoice === "CONTINUE"
-          ? 75
-          : 25;
-    py =
-      typeof guest.lobbyY === "number" ? Math.min(84, guest.lobbyY + 14) : 68;
-  } else if (demoFriendId === partnerId) {
-    pChoice = lobbyChoice;
-    px = pChoice === "CONTINUE" ? 75 : 25;
+  // 친구가 10초 동안 움직이지 않으면 '나가기' 활성화
+  const sig = `${pChoice}|${guest?.lobbyX ?? ""}|${guest?.inLiveLobby ? 1 : 0}`;
+  if (sig !== lobbyPartnerSig) {
+    lobbyPartnerSig = sig;
+    lobbyPartnerMovedAt = Date.now();
+  }
+  const exitBtn = document.getElementById("btn-lobby-exit");
+  if (exitBtn) {
+    const wait = Math.max(0, 10 - Math.floor((Date.now() - lobbyPartnerMovedAt) / 1000));
+    exitBtn.disabled = wait > 0;
+    exitBtn.innerText = wait > 0 ? `나가기 (${wait})` : "나가기";
   }
 
   const pToken = document.getElementById("partner-lobby-token");
@@ -3323,7 +3137,7 @@ function switchScreen(id) {
   const collab = document.getElementById("live-setup-collab-layer");
 
   if (collab) {
-    const on = (id === "screen-setup" || id === "screen-break") && partnerId !== null;
+    const on = ["screen-setup", "screen-break", "screen-live-lobby"].includes(id) && partnerId !== null;
     collab.style.display = on ? "block" : "none";
     // 화면이 바뀌면 이전 화면의 메모는 숨김
     document.getElementById("figma-active-pin").style.display = "none";
@@ -3381,6 +3195,16 @@ function saveHeartbeat() {
     shared.lastSeen[myId] = fmtNow();
 }
 
+function randomCheckPoints(total) {
+  const margin = Math.min(60, total * 0.08);
+  const span = (total - margin * 2) / 3;
+  const pts = [0, 1, 2].map((i) => {
+    const elapsed = margin + span * i + Math.random() * span;
+    return Math.floor(total - elapsed); // 남은 시간 기준
+  });
+  return pts.sort((a, b) => b - a);
+}
+
 function saveShadowEvents() {
   if (!shared?.shadows) return;
   if (!shared.shadows[myId])
@@ -3388,6 +3212,13 @@ function saveShadowEvents() {
   shared.shadows[myId].dateLabel = fmtDate();
   shared.shadows[myId].savedAt = Date.now();
   shared.shadows[myId].events = [...sessionEvents];
+  // 세션 번호별 불시검문 결과 (쉬는 시간에 친구의 같은 세션 결과를 보여 줄 때 씀)
+  if (!shared.shadows[myId].bySession || typeof shared.shadows[myId].bySession !== "object")
+    shared.shadows[myId].bySession = {};
+  shared.shadows[myId].bySession[String(currentSession)] = {
+    at: Date.now(),
+    events: [...sessionEvents],
+  };
 }
 
 function withObject(name) {

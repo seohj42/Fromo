@@ -715,9 +715,10 @@ body {
 
 .vocab-entry-btn {
   width: 100%;
-  border-color: #a7f3d0;
-  background: #ecfdf5;
-  color: #065f46;
+  border: none;
+  background: #fdfdfb;
+  box-shadow: 0 2px 14px rgba(0, 0, 0, 0.05);
+  color: var(--ink);
   padding: 13px 20px;
   font-size: 15px;
 }
@@ -832,8 +833,9 @@ body {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  background: #f9fafb;
-  border: 1px solid #e5e7eb;
+  background: #fdfdfb;
+  border: none;
+  box-shadow: 0 2px 14px rgba(0, 0, 0, 0.05);
   border-radius: 12px;
   padding: 12px 16px;
 }
@@ -1874,8 +1876,8 @@ body:has(#screen-setup.active) .brand-logo {
   width: 60px;
   height: 60px;
   border-radius: 50%;
-  background: #f3f4f6;
-  border: 2px solid #d1d5db;
+  background: #fdfdfb;
+  border: 2px solid #e1e0dd;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -2034,6 +2036,10 @@ body:has(#screen-setup.active) .brand-logo {
 
 .break-status.is-miss {
   color: var(--accent-red);
+}
+
+.break-status.is-none {
+  color: #969594;
 }
 
 /* 응원 보내기: 카드 바깥 버튼 (버튼만 반응) */
@@ -2299,11 +2305,11 @@ body:has(#screen-setup.active) .brand-logo {
 .neck-step-pill {
   padding: 8px 14px;
   border-radius: 999px;
-  background: #ffffff;
-  border: 1.5px solid #d1d5db;
+  background: #fdfdfb;
+  border: 1.5px solid #e1e0dd;
   font-size: 13px;
-  font-weight: 700;
-  color: #6b7280;
+  font-weight: 600;
+  color: #646462;
 }
 
 .neck-step-pill.done {
@@ -2312,7 +2318,7 @@ body:has(#screen-setup.active) .brand-logo {
   color: #065f46;
 }
 
-/* 승주 전용: 심플한 Ctrl + S 키캡 UI */
+/* Ctrl + S 키캡 UI */
 .shortcut-keycap-row {
   display: flex;
   align-items: center;
@@ -2360,81 +2366,6 @@ body:has(#screen-setup.active) .brand-logo {
   font-weight: 700;
   color: #6b7280;
   text-align: center;
-}
-
-/* 양손 서로 다른 문양 따라 그리기 미리보기 */
-.dual-shape-preview-row {
-  display: flex;
-  gap: 14px;
-  justify-content: center;
-  flex-wrap: wrap;
-}
-
-.shape-preview-card {
-  background: #ffffff;
-  border: 1.5px solid #e5e7eb;
-  border-radius: 16px;
-  padding: 10px 12px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-}
-
-.shape-hand-tag {
-  font-size: 12px;
-  font-weight: 800;
-  color: #374151;
-}
-
-/* 엄지·새끼 손가락 체조 가이드 카드 */
-.finger-guide-grid {
-  display: flex;
-  gap: 14px;
-  justify-content: center;
-  flex-wrap: wrap;
-}
-
-.finger-guide-card {
-  background: #ffffff;
-  border: 2px solid #e5e7eb;
-  border-radius: 16px;
-  padding: 12px 14px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  transition: all 0.2s;
-}
-
-.finger-guide-card.active {
-  border-color: var(--accent-navy);
-  box-shadow: 0 8px 18px rgba(50, 56, 182, 0.1);
-}
-
-.finger-guide-card.done {
-  border-color: var(--accent-green);
-  background: #ecfdf5;
-}
-
-.finger-step-badge {
-  font-size: 11px;
-  font-weight: 800;
-  padding: 3px 9px;
-  border-radius: 999px;
-  background: #f3f4f6;
-  color: #374151;
-}
-
-.finger-guide-card.done .finger-step-badge {
-  background: #10b981;
-  color: #ffffff;
-}
-
-.finger-guide-caption {
-  font-size: 13px;
-  font-weight: 800;
-  color: #1f2937;
 }
 
 /* 원영 영단어 테스트 */
@@ -2540,60 +2471,57 @@ body:has(#screen-setup.active) .brand-logo {
 }
 
 .lobby-free-break-pill {
-  background: #ecfdf5;
-  border: 1.5px solid #a7f3d0;
-  color: #065f46;
+  background: #fdfdfb;
+  box-shadow: 0 2px 14px rgba(0, 0, 0, 0.05);
+  color: #646462;
   padding: 8px 16px;
   border-radius: 999px;
   font-size: 14px;
-  font-weight: 700;
+  font-weight: 500;
 }
 
+.lobby-free-break-pill strong {
+  color: var(--online-green);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 멈추기(빨강) · 계속(초록): 테두리 없이 색 상자, 가운데 큰 글자 */
 .lobby-arena {
   position: relative;
   width: 100%;
-  height: 290px;
+  height: 300px;
   border-radius: 26px;
   overflow: hidden;
-  border: 2px solid #e5e7eb;
+  border: none;
   display: grid;
   grid-template-columns: 1fr 1fr;
+  gap: 0;
   user-select: none;
 }
 
 .lobby-zone {
-  padding: 20px;
   display: flex;
-  flex-direction: column;
-  justify-content: space-between;
+  align-items: center;
+  justify-content: center;
   cursor: pointer;
 }
 
 .lobby-zone.stop-zone {
-  background: #f9fafb;
-  border-right: 2px dashed #d1d5db;
+  background: var(--accent-red);
 }
 
 .lobby-zone.continue-zone {
-  background: #fef2f2;
+  background: var(--online-green);
 }
 
-.zone-badge {
-  display: inline-block;
-  padding: 6px 12px;
-  border-radius: 999px;
-  font-size: 13px;
+.zone-label {
+  font-size: 40px;
   font-weight: 800;
-}
-
-.zone-badge.stop {
-  background: #e5e7eb;
-  color: #374151;
-}
-
-.zone-badge.cont {
-  background: #fee2e2;
-  color: #b91c1c;
+  letter-spacing: -0.03em;
+  color: #faf9f6;
+  opacity: 0.9;
+  pointer-events: none;
 }
 
 .lobby-token {
@@ -2602,7 +2530,7 @@ body:has(#screen-setup.active) .brand-logo {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
   z-index: 10;
   transition:
     left 0.28s cubic-bezier(0.22, 1, 0.36, 1),
@@ -2611,29 +2539,32 @@ body:has(#screen-setup.active) .brand-logo {
 
 .lobby-token.my-token {
   cursor: grab;
+  touch-action: none;
 }
 
 .token-avatar {
-  width: 54px;
-  height: 54px;
+  width: 56px;
+  height: 56px;
   border-radius: 50%;
-  border: 3px solid #ff4d4d;
-  background: #ffe4e4;
+  border: 3px solid #faf9f6;
   display: flex;
   align-items: center;
   justify-content: center;
   font-size: 20px;
-  font-weight: 900;
-  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.14);
+  font-weight: 700;
+  background-size: cover;
+  background-position: center;
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.18);
 }
 
 .token-name {
-  background: #111827;
-  color: #ffffff;
-  font-size: 11px;
-  font-weight: 800;
-  padding: 3px 9px;
+  background: rgba(25, 25, 25, 0.85);
+  color: #faf9f6;
+  font-size: 12px;
+  font-weight: 500;
+  padding: 3px 10px;
   border-radius: 999px;
+  white-space: nowrap;
 }
 
 .lobby-footer-row {
@@ -2644,8 +2575,27 @@ body:has(#screen-setup.active) .brand-logo {
 
 .lobby-sync-status {
   font-size: 14px;
-  font-weight: 700;
-  color: #374151;
+  font-weight: 500;
+  color: #646462;
+}
+
+.lobby-exit-btn {
+  padding: 12px 22px;
+  font-size: 14px;
+  font-weight: 500;
+  background: #fdfdfb;
+  border: 1.5px solid #e1e0dd;
+  color: var(--ink);
+  border-radius: 999px;
+}
+
+.lobby-exit-btn:disabled {
+  color: #969594;
+  cursor: default;
+}
+
+#screen-live-lobby .screen-title {
+  color: var(--ink);
 }
 
 /* ==========================================
@@ -2673,7 +2623,7 @@ body:has(#screen-setup.active) .brand-logo {
 }
 
 .free-break-timer {
-  font-size: 52px;
+  font-size: 88px;
   font-weight: 700;
   color: var(--online-green);
 }
@@ -2829,8 +2779,6 @@ body:has(#screen-setup.active) .brand-logo {
   font-weight: 600;
   text-align: center;
 }
-
-
 
 /* ==========================================
    친구 메시지 팝업 모달
@@ -3584,7 +3532,7 @@ html.is-login #screen-account-select .account-frame {
   height: 30px;
 }
 
-/* 고스트 캐릭터 크기 맞춤: 햄스터(승주) 살짝, 고양이(원영)는 조금 더 작게 (발밑 기준) */
+/* 고스트 캐릭터 크기 맞춤 */
 .room-seat-card.is-ghost .char-img.char-m1 {
   scale: 0.9;
   transform-origin: center bottom;
@@ -3680,4 +3628,82 @@ html.is-login #screen-account-select .account-frame {
 .app-toast.show {
   opacity: 1;
   transform: translate(-50%, 0);
+}
+
+/* 카메라 창: 끌어서 옮길 수 있음 */
+.webcam-box {
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.webcam-box.dragging {
+  cursor: grabbing;
+  box-shadow: 0 24px 48px rgba(0, 0, 0, 0.3);
+}
+
+/* 끌 수 있다는 표시 (위쪽 손잡이) */
+.webcam-box::before {
+  content: "";
+  width: 36px;
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.35);
+  margin-bottom: 2px;
+}
+
+/* 모든 화면 바탕을 홈과 같은 #FAF9F6 으로 (로그인 화면만 예외) */
+body {
+  background-color: var(--bg-base);
+}
+
+.mini-header {
+  background: rgba(250, 249, 246, 0.94);
+  border-bottom-color: #e1e0dd;
+}
+
+/* 목표 완주: 상자 없이 */
+.free-break-card {
+  background: none;
+  box-shadow: none;
+  padding: 0;
+}
+
+.free-break-block {
+  margin-top: 8px;
+}
+
+.complete-stats {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.complete-stats .pause-history-log,
+.complete-stats .complete-summary {
+  margin-top: 0;
+  font-size: 15px;
+}
+
+/* 관문(목 스트레칭 · 단축키 · 영단어 · 두뇌체조): 상자 없이 내용만 */
+.personal-gate-card {
+  background: none;
+  box-shadow: none;
+  padding: 8px 0 0;
+}
+
+/* 관문(루틴 · 두뇌체조) 화면: 세션 진행 표시를 위로, 아래 제목과 여백 */
+.gate-top-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 28px;
+}
+
+/* 화면 가운데가 아니라 위쪽에 붙여서 시작 */
+#screen-return.screen.active {
+  align-self: flex-start;
+  align-items: flex-start;
+  padding-top: 12px;
 }

@@ -571,13 +571,7 @@
       <!-- [STEP 4] 2단계 통합 관문 (1단계: 개인 루틴 → 2단계: 공통 두뇌체조) -->
       <section id="screen-return" class="screen">
         <div class="clean-container" style="max-width: 680px">
-          <div
-            style="
-              display: flex;
-              justify-content: space-between;
-              align-items: center;
-            "
-          >
+          <div class="gate-top-row">
             <div id="return-step-blocks" class="step-blocks-wrap"></div>
             <span class="personal-gate-badge" id="gate-step-badge" hidden></span>
           </div>
@@ -668,317 +662,6 @@
             </button>
           </div>
 
-          <!-- [활동 모듈 D] 양손 서로 다른 문양 따라 그리기 -->
-          <div
-            id="module-dual-trace"
-            class="personal-gate-card gate-module"
-            style="display: none; text-align: center; align-items: center"
-          >
-            <p style="font-size: 15px; font-weight: 800; color: #111827">
-              양손 검지로 왼쪽·오른쪽 서로 다른 문양을 동시에 따라 그리세요
-            </p>
-            <div class="dual-shape-preview-row">
-              <div class="shape-preview-card">
-                <span class="shape-hand-tag" id="left-shape-tag"
-                  >왼손 문양</span
-                >
-                <canvas
-                  id="left-shape-preview"
-                  width="180"
-                  height="120"
-                ></canvas>
-              </div>
-              <div class="shape-preview-card">
-                <span class="shape-hand-tag" id="right-shape-tag"
-                  >오른손 문양</span
-                >
-                <canvas
-                  id="right-shape-preview"
-                  width="180"
-                  height="120"
-                ></canvas>
-              </div>
-            </div>
-            <div
-              id="dual-trace-progress"
-              style="font-size: 13px; font-weight: 700; color: #10b981"
-            >
-              왼손 0% · 오른손 0%
-            </div>
-          </div>
-
-          <!-- [활동 모듈 E] 엄지·새끼 엇갈려 펴기 손가락 체조 -->
-          <div
-            id="module-finger-switch"
-            class="personal-gate-card gate-module"
-            style="display: none; text-align: center; align-items: center"
-          >
-            <p style="font-size: 15px; font-weight: 800; color: #111827">
-              그림처럼 한 손은 엄지, 반대 손은 새끼손가락을 펴주세요
-            </p>
-
-            <div class="finger-guide-grid">
-              <div class="finger-guide-card" id="finger-step-1-card">
-                <span class="finger-step-badge">1단계</span>
-                <svg
-                  width="170"
-                  height="92"
-                  viewBox="0 0 170 92"
-                  fill="none"
-                  xmlns="http://www.w3.org/2000/svg"
-                >
-                  <g transform="translate(12, 10)">
-                    <rect
-                      x="22"
-                      y="34"
-                      width="44"
-                      height="36"
-                      rx="14"
-                      fill="#FDE68A"
-                      stroke="#1F2937"
-                      stroke-width="2.5"
-                    />
-                    <path
-                      d="M22 48 L6 34 C3 31 6 24 12 26 L26 38"
-                      fill="#FDE68A"
-                      stroke="#1F2937"
-                      stroke-width="2.5"
-                      stroke-linecap="round"
-                    />
-                    <rect
-                      x="25"
-                      y="28"
-                      width="9"
-                      height="14"
-                      rx="4.5"
-                      fill="#FCD34D"
-                      stroke="#1F2937"
-                      stroke-width="2"
-                    />
-                    <rect
-                      x="35"
-                      y="27"
-                      width="9"
-                      height="15"
-                      rx="4.5"
-                      fill="#FCD34D"
-                      stroke="#1F2937"
-                      stroke-width="2"
-                    />
-                    <rect
-                      x="45"
-                      y="28"
-                      width="9"
-                      height="14"
-                      rx="4.5"
-                      fill="#FCD34D"
-                      stroke="#1F2937"
-                      stroke-width="2"
-                    />
-                    <rect
-                      x="55"
-                      y="30"
-                      width="8"
-                      height="13"
-                      rx="4"
-                      fill="#FCD34D"
-                      stroke="#1F2937"
-                      stroke-width="2"
-                    />
-                  </g>
-                  <g transform="translate(92, 10)">
-                    <rect
-                      x="12"
-                      y="34"
-                      width="44"
-                      height="36"
-                      rx="14"
-                      fill="#FDE68A"
-                      stroke="#1F2937"
-                      stroke-width="2.5"
-                    />
-                    <rect
-                      x="14"
-                      y="30"
-                      width="9"
-                      height="13"
-                      rx="4"
-                      fill="#FCD34D"
-                      stroke="#1F2937"
-                      stroke-width="2"
-                    />
-                    <rect
-                      x="24"
-                      y="28"
-                      width="9"
-                      height="14"
-                      rx="4.5"
-                      fill="#FCD34D"
-                      stroke="#1F2937"
-                      stroke-width="2"
-                    />
-                    <rect
-                      x="34"
-                      y="27"
-                      width="9"
-                      height="15"
-                      rx="4.5"
-                      fill="#FCD34D"
-                      stroke="#1F2937"
-                      stroke-width="2"
-                    />
-                    <rect
-                      x="45"
-                      y="10"
-                      width="9"
-                      height="28"
-                      rx="4.5"
-                      fill="#FF4D4D"
-                      stroke="#1F2937"
-                      stroke-width="2.2"
-                    />
-                  </g>
-                </svg>
-                <div class="finger-guide-caption">
-                  왼손 엄지 👍 · 오른손 새끼 🤙
-                </div>
-              </div>
-
-              <div class="finger-guide-card" id="finger-step-2-card">
-                <span class="finger-step-badge">2단계 (반대로)</span>
-                <svg
-                  width="170"
-                  height="92"
-                  viewBox="0 0 170 92"
-                  fill="none"
-                  xmlns="http://www.w3.org/2000/svg"
-                >
-                  <g transform="translate(12, 10)">
-                    <rect
-                      x="22"
-                      y="34"
-                      width="44"
-                      height="36"
-                      rx="14"
-                      fill="#FDE68A"
-                      stroke="#1F2937"
-                      stroke-width="2.5"
-                    />
-                    <rect
-                      x="24"
-                      y="10"
-                      width="9"
-                      height="28"
-                      rx="4.5"
-                      fill="#FF4D4D"
-                      stroke="#1F2937"
-                      stroke-width="2.2"
-                    />
-                    <rect
-                      x="34"
-                      y="27"
-                      width="9"
-                      height="15"
-                      rx="4.5"
-                      fill="#FCD34D"
-                      stroke="#1F2937"
-                      stroke-width="2"
-                    />
-                    <rect
-                      x="44"
-                      y="28"
-                      width="9"
-                      height="14"
-                      rx="4.5"
-                      fill="#FCD34D"
-                      stroke="#1F2937"
-                      stroke-width="2"
-                    />
-                    <rect
-                      x="54"
-                      y="30"
-                      width="9"
-                      height="13"
-                      rx="4"
-                      fill="#FCD34D"
-                      stroke="#1F2937"
-                      stroke-width="2"
-                    />
-                  </g>
-                  <g transform="translate(92, 10)">
-                    <rect
-                      x="12"
-                      y="34"
-                      width="44"
-                      height="36"
-                      rx="14"
-                      fill="#FDE68A"
-                      stroke="#1F2937"
-                      stroke-width="2.5"
-                    />
-                    <path
-                      d="M56 48 L72 34 C75 31 72 24 66 26 L52 38"
-                      fill="#FDE68A"
-                      stroke="#1F2937"
-                      stroke-width="2.5"
-                      stroke-linecap="round"
-                    />
-                    <rect
-                      x="14"
-                      y="30"
-                      width="8"
-                      height="13"
-                      rx="4"
-                      fill="#FCD34D"
-                      stroke="#1F2937"
-                      stroke-width="2"
-                    />
-                    <rect
-                      x="23"
-                      y="28"
-                      width="9"
-                      height="14"
-                      rx="4.5"
-                      fill="#FCD34D"
-                      stroke="#1F2937"
-                      stroke-width="2"
-                    />
-                    <rect
-                      x="33"
-                      y="27"
-                      width="9"
-                      height="15"
-                      rx="4.5"
-                      fill="#FCD34D"
-                      stroke="#1F2937"
-                      stroke-width="2"
-                    />
-                    <rect
-                      x="43"
-                      y="28"
-                      width="9"
-                      height="14"
-                      rx="4.5"
-                      fill="#FCD34D"
-                      stroke="#1F2937"
-                      stroke-width="2"
-                    />
-                  </g>
-                </svg>
-                <div class="finger-guide-caption">
-                  왼손 새끼 🤙 · 오른손 엄지 👍
-                </div>
-              </div>
-            </div>
-
-            <div
-              id="finger-switch-progress"
-              style="font-size: 13px; font-weight: 700; color: #10b981"
-            >
-              1단계 손모양 인식 대기 중...
-            </div>
-          </div>
-
           <!-- [활동 모듈 F] 두뇌체조: 양손 숫자 맞추기 -->
           <div
             id="module-finger-count"
@@ -1002,7 +685,7 @@
       </section>
 
       <!-- [STEP 5-A] 라이브 세트 종료 후 준비 대기방 -->
-      <section id="screen-live-lobby" class="screen">
+      <section id="screen-live-lobby" class="screen" onclick="onCollabBgClick(event)">
         <div class="clean-container lobby-wide">
           <div class="lobby-top-bar">
             <h2 class="screen-title">다음 세트 대기방</h2>
@@ -1013,18 +696,11 @@
 
           <div class="lobby-arena" id="lobby-arena">
             <div class="lobby-zone stop-zone" onclick="setLobbyChoice('STOP')">
-              <div class="zone-header">
-                <span class="zone-badge stop">🛑 멈추기</span>
-              </div>
+              <span class="zone-label">멈추기</span>
             </div>
 
-            <div
-              class="lobby-zone continue-zone"
-              onclick="setLobbyChoice('CONTINUE')"
-            >
-              <div class="zone-header">
-                <span class="zone-badge cont">🔥 계속하기</span>
-              </div>
+            <div class="lobby-zone continue-zone" onclick="setLobbyChoice('CONTINUE')">
+              <span class="zone-label">계속</span>
             </div>
 
             <div id="my-lobby-token" class="lobby-token my-token">
@@ -1042,12 +718,7 @@
             <span id="lobby-sync-status" class="lobby-sync-status"
               >멈추기 대기 중</span
             >
-            <button
-              type="button"
-              class="btn-sub"
-              style="padding: 12px 22px; font-size: 14px"
-              onclick="goHome()"
-            >
+            <button type="button" class="btn-sub lobby-exit-btn" id="btn-lobby-exit" onclick="goHome()" disabled>
               나가기
             </button>
           </div>
@@ -1058,12 +729,16 @@
       <section id="screen-complete" class="screen">
         <div class="clean-container" style="text-align: center">
           <h2 class="screen-title">목표 완주</h2>
-          <p class="complete-summary" id="complete-summary">순공시간 기록 완료</p>
 
-          <div class="free-break-card">
+          <!-- 상자 없이: 자유 휴식 타이머(크게) → 순공시간 · 일시정지 -->
+          <div class="free-break-block">
             <div class="free-break-label">자유 휴식</div>
             <div class="timer-display free-break-timer" id="free-break-live-timer">30:00</div>
-            <div class="pause-history-log" id="pause-history-log"></div>
+          </div>
+
+          <div class="complete-stats">
+            <p class="complete-summary" id="complete-summary">순공시간 기록 완료</p>
+            <p class="pause-history-log" id="pause-history-log"></p>
           </div>
 
           <div class="complete-actions">
