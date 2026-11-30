@@ -3808,3 +3808,13 @@ body {
 .cam-overlay-text:empty {
   display: none;
 }
+
+/* 홈: 누군가 공부(라이브) 중이면 초록색 참가하기 카드 */
+.focus-card.is-join {
+  background: var(--online-green);
+  box-shadow: 0 10px 26px rgba(0, 168, 38, 0.28);
+}
+
+.focus-card.is-join .focus-time {
+  font-variant-numeric: tabular-nums;
+}

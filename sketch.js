@@ -534,15 +534,29 @@ let focusSession = false;
 
 function setFocusSession(on) {
   focusSession = Boolean(on);
-  setupChangedAt = Date.now();
+  bumpSetupRev();
 }
 
 // 라이브 타이머 설정: 마지막으로 바꾼 사람의 세션 수 · 집중 세션을 서로 따라감
-let setupChangedAt = 0;
+// 기기마다 시계가 조금씩 달라서 '시각' 대신 '변경 번호'를 씀 (바꿀 때마다 친구 번호보다 1 크게)
+let setupRev = 0;
+
+function partnerGuest() {
+  return Array.isArray(guests) ? guests.find((g) => g.memberId === partnerId) : null;
+}
+
+function bumpSetupRev() {
+  const g = partnerGuest();
+  setupRev = Math.max(setupRev, g?.setupRev || 0) + 1;
+}
 
 function syncSetupFromPartner(g) {
-  if (!g || typeof g.setupAt !== "number" || g.setupAt <= setupChangedAt) return;
-  setupChangedAt = g.setupAt;
+  if (!g || typeof g.setupRev !== "number") return;
+  // 친구 번호가 더 크면 친구 설정을 따름 (같은 번호로 동시에 바꾼 경우는 계정 번호가 작은 쪽 기준)
+  const newer = g.setupRev > setupRev || (g.setupRev === setupRev && g.memberId < myId &&
+    (g.setupSessions !== totalSessions || g.setupFocus !== focusSession));
+  if (!newer) return;
+  setupRev = g.setupRev;
   let changed = false;
   if (typeof g.setupSessions === "number" && g.setupSessions !== totalSessions) {
     totalSessions = g.setupSessions;
@@ -1182,6 +1196,7 @@ function enterGate(isRetry = false) {
 }
 
 function finishCurrentModule() {
+  if (gatePhase === "ROUTINE_WAIT") return; // 루틴 끝내고 친구 기다리는 중
   if (gatePhase === "ROUTINE") {
     completeRoutine();
   } else {
@@ -1191,10 +1206,38 @@ function finishCurrentModule() {
 
 function completeRoutine() {
   stopCam();
-  gatePhase = "BRAIN_GYM";
+  // 라이브: 모두 루틴을 마칠 때까지 기다렸다가 다 같이 두뇌체조로
+  if (partnerId !== null && demoFriendId !== partnerId) {
+    gatePhase = "ROUTINE_WAIT";
+    document.querySelectorAll(".gate-module").forEach((el) => (el.style.display = "none"));
+    document.getElementById("gate-heading").innerText = "루틴 완료";
+    showGateWait();
+    syncGateStatus();
+    return;
+  }
+  startBrainGym();
+}
 
+function startBrainGym() {
+  gatePhase = "BRAIN_GYM";
+  document.getElementById("live-gate-wait-banner").style.display = "none";
+  document.getElementById("btn-skip-wait").hidden = true;
+  clearTimeout(gateWaitTimer);
   // 두뇌체조는 양손 손가락 숫자 맞추기로 통일
   launchActivityModule("FINGER_COUNT", "BRAIN_GYM");
+}
+
+// "○○를 기다리는 중..." + 30초 뒤 '기다리지 않고 넘어가기'
+function showGateWait() {
+  const banner = document.getElementById("live-gate-wait-banner");
+  banner.style.display = "block";
+  banner.innerText = `${withObject(MEMBERS[partnerId].name)} 기다리는 중...`;
+  clearTimeout(gateWaitTimer);
+  document.getElementById("btn-skip-wait").hidden = true;
+  gateWaitTimer = setTimeout(() => {
+    if (state === "RETURN" && (gatePassed || gatePhase === "ROUTINE_WAIT"))
+      document.getElementById("btn-skip-wait").hidden = false;
+  }, 30000);
 }
 
 function launchActivityModule(type, phase) {
@@ -1368,15 +1411,7 @@ function passGate() {
     // 내가 먼저 끝나면 카메라를 끄고 친구를 기다림
     stopCam();
     document.querySelectorAll(".gate-module").forEach((el) => (el.style.display = "none"));
-    const banner = document.getElementById("live-gate-wait-banner");
-    banner.style.display = "block";
-    banner.innerText = `${withObject(MEMBERS[partnerId].name)} 기다리는 중...`;
-    // 30초가 지나도 친구가 끝내지 않으면 '기다리지 않고 넘어가기' 버튼
-    clearTimeout(gateWaitTimer);
-    document.getElementById("btn-skip-wait").hidden = true;
-    gateWaitTimer = setTimeout(() => {
-      if (state === "RETURN" && gatePassed) document.getElementById("btn-skip-wait").hidden = false;
-    }, 30000);
+    showGateWait();
     syncGateStatus();
   }
 }
@@ -1399,15 +1434,31 @@ function syncGateStatus() {
   const others = getLiveGuests();
   const demo = demoFriendId === partnerId;
   const total = 1 + (demo ? 1 : Math.max(1, others.length));
+  const countEl = document.getElementById("gate-pass-count");
+
+  // 1) 루틴 단계: 모두 루틴을 마치면 다 같이 두뇌체조
+  if (gatePhase === "ROUTINE" || gatePhase === "ROUTINE_WAIT") {
+    const done =
+      (gatePhase === "ROUTINE_WAIT" ? 1 : 0) +
+      (demo
+        ? gatePhase === "ROUTINE_WAIT" ? 1 : 0
+        : others.filter((g) => ["ROUTINE_WAIT", "BRAIN_GYM", "PASSED"].includes(g.gatePhase)).length);
+    if (countEl) {
+      countEl.hidden = false;
+      countEl.innerText = `루틴 ${Math.min(done, total)}/${total}`;
+      countEl.classList.toggle("done", done >= total);
+    }
+    if (gatePhase === "ROUTINE_WAIT" && done >= total) startBrainGym();
+    return;
+  }
+
+  // 2) 두뇌체조 단계: 모두 통과하면 다음 세션
   const passed =
     (gatePassed ? 1 : 0) +
     (demo ? (gatePassed ? 1 : 0) : others.filter((g) => g.brainGymPassed).length);
-
-  // 관문 통과 현황: 통과 0/2 → 1/2 → 2/2 (세 명이면 /3)
-  const countEl = document.getElementById("gate-pass-count");
   if (countEl) {
     countEl.hidden = false;
-    countEl.innerText = `통과 ${Math.min(passed, total)}/${total}`;
+    countEl.innerText = `두뇌체조 ${Math.min(passed, total)}/${total}`;
     countEl.classList.toggle("done", passed >= total);
   }
 
@@ -1419,7 +1470,9 @@ let gateWaitTimer = null;
 function skipWaitingPartner() {
   if (state !== "RETURN") return;
   document.getElementById("live-gate-wait-banner").style.display = "none";
-  resumeNextSession();
+  // 루틴 대기 중이면 두뇌체조로, 두뇌체조 대기 중이면 다음 세션으로
+  if (gatePhase === "ROUTINE_WAIT") startBrainGym();
+  else resumeNextSession();
 }
 
 function resumeNextSession() {
@@ -1795,8 +1848,112 @@ function fmtFocusClock(totalSec) {
 }
 
 function renderHomeFocus() {
+  if (joinTargetId !== null) return; // 참가하기 카드일 때는 친구 남은 시간을 보여 줌
   const el = document.getElementById("home-focus-time");
   if (el) el.innerText = fmtFocusClock(getTodayFocusSec());
+}
+
+// ------------------------------------------
+// 중간 참가: 누군가 공부(라이브) 중이면 홈 카드가 초록색 '참가하기'로 바뀜
+// ------------------------------------------
+let joinTargetId = null;
+const IN_SET_STATES = ["WORK", "BREAK", "RETURN", "LIVE_LOBBY"];
+
+function getStudyingGuests() {
+  if (!Array.isArray(guests)) return [];
+  return guests.filter(
+    (g) => typeof g.memberId === "number" && g.memberId !== myId && IN_SET_STATES.includes(g.activeState),
+  );
+}
+
+function withSubjectGa(name) {
+  const code = name.charCodeAt(name.length - 1) - 0xac00;
+  return code >= 0 && code <= 11171 && code % 28 !== 0 ? `${name}이` : `${name}가`;
+}
+
+function renderJoinCard() {
+  const card = document.getElementById("home-focus-card");
+  if (!card) return;
+  const studying = getStudyingGuests();
+  // 라이브 중인 사람이 있으면 그 사람을, 아니면 혼자 공부 중인 사람을 따라 들어감
+  const target = studying.find((g) => typeof g.livePartnerId === "number") || studying[0];
+  const label = document.getElementById("home-focus-label");
+  const time = document.getElementById("home-focus-time");
+  const cta = document.getElementById("home-focus-cta-text");
+  if (!target) {
+    if (joinTargetId !== null) {
+      joinTargetId = null;
+      card.classList.remove("is-join");
+      label.innerText = "오늘 총 집중한 시간은";
+      cta.innerText = "이어서 공부하기";
+      renderHomeFocus();
+    }
+    return;
+  }
+  joinTargetId = target.memberId;
+  card.classList.add("is-join");
+  const names = studying.map((g) => MEMBERS[g.memberId]?.name).filter(Boolean);
+  const isLive = studying.some((g) => typeof g.livePartnerId === "number") || studying.length > 1;
+  label.innerText = isLive
+    ? `지금 ${names.join(" · ")} 라이브 중이에요`
+    : `지금 ${withSubjectGa(names[0])} 집중 중이에요`;
+  const stepName =
+    target.activeState === "WORK"
+      ? `${target.session || 1}세션 집중`
+      : target.activeState === "BREAK"
+        ? `${target.session || 1}세션 쉬는 시간`
+        : target.activeState === "RETURN"
+          ? "관문 진행 중"
+          : "다음 세트 대기 중";
+  time.innerText =
+    typeof target.timeLeft === "number" && ["WORK", "BREAK"].includes(target.activeState)
+      ? fmtTime(target.timeLeft)
+      : stepName;
+  cta.innerText = ["WORK", "BREAK"].includes(target.activeState) ? `참가하기 · ${stepName}` : "참가하기";
+}
+
+function onFocusCta() {
+  if (joinTargetId !== null) joinLive(joinTargetId);
+  else startStudy();
+}
+
+// 친구가 진행 중인 세트 · 세션 · 단계로 바로 들어감
+function joinLive(id) {
+  const g = Array.isArray(guests) ? guests.find((x) => x.memberId === id) : null;
+  if (!g || !IN_SET_STATES.includes(g.activeState)) {
+    startStudy();
+    return;
+  }
+  partnerId = id;
+  partnerWasPresent = false;
+  if (typeof g.totalSessions === "number") totalSessions = g.totalSessions;
+  if (typeof g.setupFocus === "boolean") {
+    focusSession = g.setupFocus;
+    const t = document.getElementById("focus-session-toggle");
+    if (t) t.checked = focusSession;
+  }
+  joinTargetId = null;
+  if (g.activeState === "LIVE_LOBBY") {
+    openLobby();
+    return;
+  }
+  startSet({ keepPins: true });
+  setStartedAt = g.setStartedAt || setStartedAt;
+  setRev = g.setRev || setRev;
+  followLock = Date.now() + 1500;
+  jumpToPartnerStage(g);
+}
+
+// 혼자 공부하는데 누가 나를 따라 들어오면, 나도 그 친구와 라이브로 전환
+function adoptJoiner() {
+  if (partnerId !== null || !["WORK", "BREAK", "RETURN"].includes(state)) return;
+  const joiner = getStudyingGuests().find((g) => g.livePartnerId === myId);
+  if (!joiner) return;
+  partnerId = joiner.memberId;
+  partnerWasPresent = false;
+  if (state === "WORK") renderStudyRoom();
+  if (state === "BREAK") renderBreakRoom();
+  showToast(`${MEMBERS[partnerId].name}${(() => { const c = MEMBERS[partnerId].name.charCodeAt(MEMBERS[partnerId].name.length - 1) - 0xac00; return c >= 0 && c <= 11171 && c % 28 !== 0 ? "이" : "가"; })()} 참가했어요`);
 }
 
 // "MM/DD HH:mm" 형식의 마지막 접속 시각을 "2시간 전" 형태로 변환
@@ -1938,7 +2095,7 @@ function renderSessions() {
 function addSession() {
   if (totalSessions >= 6) return;
   totalSessions++;
-  setupChangedAt = Date.now();
+  bumpSetupRev();
   renderSessions();
   updateEndTime();
 }
@@ -1946,7 +2103,7 @@ function addSession() {
 function removeSession() {
   if (totalSessions <= 2) return;
   totalSessions--;
-  setupChangedAt = Date.now();
+  bumpSetupRev();
   renderSessions();
   updateEndTime();
 }
@@ -2173,13 +2330,15 @@ function syncSetupCollab() {
 // 9. 집중 세션 & 일시정지(가로선 마커) & 불시검문
 // ==========================================
 let collabSince = 0; // 이 시각 이후에 남긴 메모만 보여 줌
-let setStartedAt = 0; // 이번 세트를 시작한 시각 (라이브 따라가기용)
+let setStartedAt = 0; // 이번 세트를 시작한 시각
+let setRev = 0; // 세트 번호 (라이브 따라가기용, 시계 대신 번호로 비교)
 
-function startSet() {
+function startSet(opts = {}) {
   // 시작하기를 누르면 지난 라이브 메모는 지움 (나중에 다른 사람들이 라이브할 때 안 보이게)
-  clearLivePins();
+  if (!opts.keepPins) clearLivePins();
   collabSince = Date.now();
   setStartedAt = Date.now();
+  setRev = Math.max(setRev, partnerGuest()?.setRev || 0) + 1;
   document.getElementById("figma-active-pin").style.display = "none";
   currentSession = 1;
   freeBreakLeft = FREE_BREAK_SEC;
@@ -3096,7 +3255,7 @@ function followPartnerIfAhead() {
   if (!inSet) return;
 
   // 친구가 새 세트를 먼저 시작함 → 나도 그 세트로 (타이머 설정 · 대기방 · 이전 세트 어디에 있든)
-  const partnerNewerSet = (g.setStartedAt || 0) > setStartedAt + 3000;
+  const partnerNewerSet = (g.setRev || 0) > setRev;
   if (partnerNewerSet && g.activeState !== "LIVE_LOBBY") {
     followLock = Date.now() + 1500;
     if (typeof g.totalSessions === "number") totalSessions = g.totalSessions;
@@ -3107,6 +3266,7 @@ function followPartnerIfAhead() {
     }
     startSet();
     setStartedAt = g.setStartedAt;
+    setRev = g.setRev || setRev;
     jumpToPartnerStage(g);
     return;
   }
@@ -3262,6 +3422,7 @@ function syncRoomState() {
     my.cursorX = cursorPos.x;
     my.cursorY = cursorPos.y;
     my.brainGymPassed = gatePassed;
+    my.gatePhase = state === "RETURN" ? (gatePassed ? "PASSED" : gatePhase) : "";
     // 바뀌었을 때만 보냄 (매번 새 배열을 쓰면 불필요하게 계속 전송됨)
     const evs = state === "WORK" ? sessionEvents.filter((ev) => ev.type === "PASS" || ev.type === "MISS") : [];
     const evKey = JSON.stringify(evs);
@@ -3277,11 +3438,13 @@ function syncRoomState() {
     // 타이머 설정(세션 수 · 집중 세션)을 친구와 맞추기 위한 값
     my.setupSessions = totalSessions;
     my.setupFocus = focusSession;
-    my.setupAt = setupChangedAt;
+    my.setupRev = setupRev;
     my.setStartedAt = setStartedAt;
+    my.setRev = setRev;
     my.session = currentSession;
     my.timeLeft = timeLeft;
     my.totalSessions = totalSessions;
+    my.livePartnerId = IN_SET_STATES.includes(state) ? partnerId : null;
   }
 
   if (
@@ -3303,6 +3466,8 @@ function syncRoomState() {
     }
   }
 
+  if (state === "START") renderJoinCard();
+  adoptJoiner();
   if (isCollabState()) syncSetupCollab();
   if (isPaused && partnerId !== null) checkLiveResume();
   followPartnerIfAhead();

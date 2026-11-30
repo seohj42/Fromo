@@ -210,11 +210,11 @@
               </svg>
             </div>
 
-            <div class="focus-card">
-              <p class="focus-label">오늘 총 집중한 시간은</p>
+            <div class="focus-card" id="home-focus-card">
+              <p class="focus-label" id="home-focus-label">오늘 총 집중한 시간은</p>
               <div class="focus-time" id="home-focus-time">00: 00: 00</div>
-              <button type="button" class="focus-cta" onclick="startStudy()">
-                <span>이어서 공부하기</span>
+              <button type="button" class="focus-cta" onclick="onFocusCta()">
+                <span id="home-focus-cta-text">이어서 공부하기</span>
                 <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
                   <path
                     d="M7 4.5v15l13-7.5z"
