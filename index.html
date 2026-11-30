@@ -119,6 +119,11 @@
             >
           </div>
 
+          <!-- 메모: 나 · 친구 각각 최신 1개 -->
+          <div id="live-pins"></div>
+          <!-- 친구가 화면을 누른 위치 -->
+          <div id="partner-tap" class="partner-tap" hidden></div>
+
           <div
             id="figma-active-pin"
             class="figma-comment-pin"
@@ -139,7 +144,7 @@
               <input
                 type="text"
                 id="figma-comment-input"
-                placeholder="메모 입력..."
+                placeholder="댓글 달기"
                 maxlength="40"
                 onkeydown="onPinInputKey(event)"
               />
@@ -484,7 +489,8 @@
                   일시정지 (<span id="paused-elapsed-sec">0</span>초 경과)
                 </div>
                 <input type="text" id="pause-reason-input" placeholder="일시정지 사유" maxlength="40" />
-                <button type="button" class="btn-main pause-resume" onclick="resumeWork()">집중 재개</button>
+                <button type="button" class="btn-main pause-resume" id="btn-resume" onclick="resumeWork()">집중 재개</button>
+                <p class="pause-ready" id="pause-ready" hidden></p>
               </div>
             </div>
           </div>
@@ -517,7 +523,7 @@
           <!-- 쉬는 시간: 세 사람 캐릭터. 친구를 누르면 응원 메시지를 남김 -->
           <div class="break-room" id="break-room"></div>
           <p class="break-room-hint" id="break-room-hint">응원 보내기를 눌러 친구에게 한마디 남겨 보세요</p>
-          <p class="break-room-hint" id="break-live-hint" hidden>화면 아무 곳이나 눌러 메모를 남기고 이야기해 보세요</p>
+          <p class="break-room-hint" id="break-live-hint" hidden>화면을 눌러 대화할 수 있어요</p>
 
           <div class="cheer-modal" id="cheer-modal" hidden onclick="if (event.target === this) closeCheerComposer()">
           <div class="cheer-composer" id="cheer-composer" role="dialog" aria-modal="true" aria-labelledby="cheer-title">
@@ -574,6 +580,7 @@
           <div class="gate-top-row">
             <div id="return-step-blocks" class="step-blocks-wrap"></div>
             <span class="personal-gate-badge" id="gate-step-badge" hidden></span>
+            <span class="gate-pass-count" id="gate-pass-count" hidden>통과 0/2</span>
           </div>
 
           <h2 class="screen-title" id="gate-heading" style="text-align: center">
@@ -689,9 +696,12 @@
         <div class="clean-container lobby-wide">
           <div class="lobby-top-bar">
             <h2 class="screen-title">다음 세트 대기방</h2>
-            <div class="lobby-free-break-pill">
-              자유 휴식 <strong id="lobby-free-break-timer">30:00</strong>
-            </div>
+          </div>
+
+          <!-- 자유 휴식 남은 시간 (크게) -->
+          <div class="lobby-free-break">
+            <span class="lobby-free-break-label">자유 휴식</span>
+            <strong id="lobby-free-break-timer">30:00</strong>
           </div>
 
           <div class="lobby-arena" id="lobby-arena">
@@ -715,9 +725,7 @@
           </div>
 
           <div class="lobby-footer-row">
-            <span id="lobby-sync-status" class="lobby-sync-status"
-              >멈추기 대기 중</span
-            >
+            <span id="lobby-sync-status" class="lobby-sync-status" hidden></span>
             <button type="button" class="btn-sub lobby-exit-btn" id="btn-lobby-exit" onclick="goHome()" disabled>
               나가기
             </button>

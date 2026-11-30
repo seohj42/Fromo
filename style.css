@@ -3707,3 +3707,99 @@ body {
   align-items: flex-start;
   padding-top: 12px;
 }
+
+/* 친구가 화면을 누른 위치 (잠깐 퍼지는 원) */
+.partner-tap {
+  position: absolute;
+  width: 44px;
+  height: 44px;
+  margin: -22px 0 0 -22px;
+  border-radius: 50%;
+  border: 3px solid var(--tap-color, #3238b6);
+  pointer-events: none;
+}
+
+.partner-tap.ping {
+  animation: tapPing 0.9s ease-out forwards;
+}
+
+@keyframes tapPing {
+  0% {
+    transform: scale(0.4);
+    opacity: 0.9;
+  }
+  100% {
+    transform: scale(1.6);
+    opacity: 0;
+  }
+}
+
+/* 나 · 친구 메모 */
+#live-pins .live-pin {
+  position: absolute;
+  pointer-events: none;
+}
+
+/* 라이브 일시정지: 재개 준비 n/2 */
+.pause-ready {
+  text-align: center;
+  font-size: 14px;
+  color: #646462;
+  font-variant-numeric: tabular-nums;
+}
+
+.pause-ready[hidden] {
+  display: none;
+}
+
+.pause-resume:disabled {
+  background: #e1e0dd;
+  color: #969594;
+  cursor: default;
+}
+
+/* 라이브 관문 통과 현황 */
+.gate-pass-count {
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: #fdfdfb;
+  box-shadow: 0 2px 14px rgba(0, 0, 0, 0.05);
+  font-size: 14px;
+  font-weight: 600;
+  color: #646462;
+  font-variant-numeric: tabular-nums;
+}
+
+.gate-pass-count.done {
+  color: var(--online-green);
+}
+
+.gate-pass-count[hidden] {
+  display: none;
+}
+
+/* 다음 세트 대기방: 자유 휴식 숫자 크게 */
+.lobby-free-break {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.lobby-free-break-label {
+  font-size: 14px;
+  color: #646462;
+}
+
+.lobby-free-break strong {
+  font-size: 64px;
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+  color: var(--online-green);
+  font-variant-numeric: tabular-nums;
+}
+
+.lobby-footer-row {
+  justify-content: flex-end;
+}

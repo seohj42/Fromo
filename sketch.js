@@ -198,6 +198,7 @@ let shared = null;
 // (메인 데이터는 접속한 사람들이 1초마다 고쳐 써서, 한 번만 쓰는 값이 덮여 사라짐)
 let profilesStore = null; // { "id": { nickname, photo } }
 let cheersStore = null; // { "받는사람 id": { "세션": [ ... ] } }
+let pinsStore = null; // { "보낸사람 id": 최신 메모 1개 }
 let my = null;
 let guests = [];
 
@@ -302,6 +303,7 @@ function connectPartyAsync() {
 
     profilesStore = partyLoadShared("fromo_profiles", undefined, () => refreshProfiles(true));
     cheersStore = partyLoadShared("fromo_cheers");
+    pinsStore = partyLoadShared("fromo_pins");
 
     my = partyLoadMyShared({
       memberId: null,
@@ -1184,6 +1186,9 @@ function launchActivityModule(type, phase) {
 
   // 관문 위쪽의 "1단계 · ○○ 루틴" 표시는 쓰지 않음
   if (badge) badge.hidden = true;
+  const passCount = document.getElementById("gate-pass-count");
+  if (passCount) passCount.hidden = partnerId === null;
+  if (partnerId !== null) syncGateStatus();
 
   const mode = type.toUpperCase();
 
@@ -1353,18 +1358,37 @@ function passGate() {
   }
 }
 
+// 라이브 참여자: 나 + 같은 세트를 진행 중인 친구들 (2명이든 3명이든)
+function getLiveGuests() {
+  if (!Array.isArray(guests)) return [];
+  return guests.filter(
+    (g) =>
+      typeof g.memberId === "number" &&
+      g.memberId !== myId &&
+      ["WORK", "BREAK", "RETURN", "LIVE_LOBBY"].includes(g.activeState),
+  );
+}
+
 function syncGateStatus() {
   const partner = MEMBERS[partnerId];
   if (!partner) return;
 
-  const guest = Array.isArray(guests)
-    ? guests.find((g) => g.memberId === partnerId)
-    : null;
-  const partnerDone = Boolean(
-    guest?.brainGymPassed || (demoFriendId === partnerId && gatePassed),
-  );
+  const others = getLiveGuests();
+  const demo = demoFriendId === partnerId;
+  const total = 1 + (demo ? 1 : Math.max(1, others.length));
+  const passed =
+    (gatePassed ? 1 : 0) +
+    (demo ? (gatePassed ? 1 : 0) : others.filter((g) => g.brainGymPassed).length);
 
-  if (gatePassed && partnerDone) resumeNextSession();
+  // 관문 통과 현황: 통과 0/2 → 1/2 → 2/2 (세 명이면 /3)
+  const countEl = document.getElementById("gate-pass-count");
+  if (countEl) {
+    countEl.hidden = false;
+    countEl.innerText = `통과 ${Math.min(passed, total)}/${total}`;
+    countEl.classList.toggle("done", passed >= total);
+  }
+
+  if (gatePassed && passed >= total) resumeNextSession();
 }
 
 let gateWaitTimer = null;
@@ -1946,21 +1970,53 @@ function isCollabState() {
   return ["SETUP", "BREAK", "LIVE_LOBBY"].includes(state) && partnerId !== null;
 }
 
+// 화면을 누른 위치를 친구에게 알림 (마우스든 손가락이든)
+let myTap = { x: 50, y: 50, at: 0 };
+let lastPartnerTapAt = 0;
+
 function initCursorTrack() {
-  window.addEventListener("mousemove", (e) => {
-    if (isCollabState()) {
-      cursorPos = {
+  window.addEventListener(
+    "pointerdown",
+    (e) => {
+      if (!isCollabState()) return;
+      myTap = {
         x: Math.round((e.clientX / window.innerWidth) * 1000) / 10,
         y: Math.round((e.clientY / window.innerHeight) * 1000) / 10,
+        at: Date.now(),
       };
-    }
-  });
+      if (my) {
+        my.tapX = myTap.x;
+        my.tapY = myTap.y;
+        my.tapAt = myTap.at;
+      }
+    },
+    true,
+  );
+}
+
+function showPartnerTap(x, y, partner) {
+  const el = document.getElementById("partner-tap");
+  if (!el || typeof x !== "number") return;
+  el.style.left = `${x}%`;
+  el.style.top = `${y}%`;
+  el.style.setProperty("--tap-color", partner.color);
+  el.hidden = false;
+  el.classList.remove("ping");
+  void el.offsetWidth; // 애니메이션 다시 시작
+  el.classList.add("ping");
+  clearTimeout(showPartnerTap.t);
+  showPartnerTap.t = setTimeout(() => (el.hidden = true), 900);
 }
 
 // 라이브 중 타이머 설정 · 쉬는 시간: 빈 곳을 누르면 메모 입력
 function onCollabBgClick(e) {
   if (!isCollabState()) return;
-  if (e.target.closest?.("button, input, canvas, a, .figma-comment-input-box, .cheer-modal, .demo-dock, .lobby-arena"))
+  // 버튼 · 토글 · 세션 카드 · 탭바 같은 기능을 누를 때는 메모 칸을 열지 않음
+  if (
+    e.target.closest?.(
+      "button, input, label, select, textarea, canvas, a, [role='switch'], .figma-comment-input-box, .cheer-modal, .demo-dock, .lobby-arena, .focus-toggle-row, .session-node-card, .btn-add-session, .tab-bar, .break-seat, .live-pin",
+    )
+  )
     return;
   const box = document.getElementById("figma-comment-input-box");
   const inp = document.getElementById("figma-comment-input");
@@ -2011,8 +2067,48 @@ function submitPin() {
     xPct: pinPos.x,
     yPct: pinPos.y,
   };
-  if (shared) shared.liveSetupPin = pin;
-  renderPin(pin);
+  pin.session = currentSession;
+  if (pinsStore) pinsStore[String(myId)] = pin;
+  renderLivePins();
+}
+
+// 나 · 친구의 최신 메모 1개씩 (이 화면 · 이 세션에 남긴 것만, 30분 지나면 숨김)
+function getVisiblePin(id) {
+  const pin = pinsStore?.[String(id)];
+  if (!pin || (pin.screen || "SETUP") !== state) return null;
+  if (state === "BREAK" && pin.session !== currentSession) return null;
+  if (Math.abs(Date.now() - (pin.id || 0)) > 30 * 60 * 1000) return null;
+  return pin;
+}
+
+function renderLivePins() {
+  const wrap = document.getElementById("live-pins");
+  if (!wrap) return;
+  const ids = partnerId !== null ? [myId, partnerId] : [myId];
+  const html = ids
+    .map((id) => {
+      const pin = getVisiblePin(id);
+      if (!pin) return "";
+      const sender = MEMBERS[id];
+      const src = pin.img || (pin.strokes?.length ? strokesToImage(pin.strokes) : "");
+      return `<div class="figma-comment-pin live-pin" style="left:${pin.xPct}%;top:${pin.yPct}%;">
+        <span class="figma-pin-author" style="background:${sender.color}">${escapeHtml(sender.name)}</span>
+        ${pin.text ? `<span class="figma-pin-text">${escapeHtml(pin.text)}</span>` : ""}
+        ${src ? `<img class="figma-pin-drawing" src="${src}" alt="메모 그림" />` : ""}
+      </div>`;
+    })
+    .join("");
+  if (wrap.dataset.html !== html) {
+    wrap.dataset.html = html;
+    wrap.innerHTML = html;
+  }
+}
+
+function clearLivePins() {
+  if (!pinsStore) return;
+  delete pinsStore[String(myId)];
+  if (partnerId !== null) delete pinsStore[String(partnerId)];
+  renderLivePins();
 }
 
 function renderPin(pin) {
@@ -2042,30 +2138,14 @@ function syncSetupCollab() {
     ? guests.find((g) => g.memberId === partnerId)
     : null;
 
-  if (guest?.activeState === state) {
-    cursorEl.style.display = "flex";
-    cursorEl.style.color = partner.color;
-    nameEl.style.background = partner.color;
-    nameEl.innerText = partner.name;
-    cursorEl.style.left = `${guest.cursorX || 50}%`;
-    cursorEl.style.top = `${guest.cursorY || 50}%`;
-  } else if (demoFriendId === partnerId) {
-    const t = Date.now() / 1200;
-    cursorEl.style.display = "flex";
-    cursorEl.style.color = partner.color;
-    nameEl.style.background = partner.color;
-    nameEl.innerText = partner.name;
-    cursorEl.style.left = `${52 + Math.cos(t) * 14}%`;
-    cursorEl.style.top = `${42 + Math.sin(t) * 8}%`;
-  } else {
-    cursorEl.style.display = "none";
+  // 휴대폰에는 마우스 커서가 없으므로 커서는 보여 주지 않고, 친구가 누른 위치만 잠깐 표시
+  cursorEl.style.display = "none";
+  if (guest?.activeState === state && guest.tapAt && guest.tapAt !== lastPartnerTapAt) {
+    lastPartnerTapAt = guest.tapAt;
+    showPartnerTap(guest.tapX, guest.tapY, partner);
   }
 
-  const pin = shared?.liveSetupPin;
-  if (pin && pin.id !== lastPinId && (pin.screen || "SETUP") === state && pin.id >= collabSince) {
-    lastPinId = pin.id;
-    renderPin(pin);
-  }
+  renderLivePins();
   if (state !== "SETUP") return;
   if (
     typeof shared?.liveSharedSessions === "number" &&
@@ -2081,11 +2161,13 @@ function syncSetupCollab() {
 // 9. 집중 세션 & 일시정지(가로선 마커) & 불시검문
 // ==========================================
 let collabSince = 0; // 이 시각 이후에 남긴 메모만 보여 줌
+let setStartedAt = 0; // 이번 세트를 시작한 시각 (라이브 따라가기용)
 
 function startSet() {
   // 시작하기를 누르면 지난 라이브 메모는 지움 (나중에 다른 사람들이 라이브할 때 안 보이게)
-  if (shared && shared.liveSetupPin) shared.liveSetupPin = null;
+  clearLivePins();
   collabSince = Date.now();
+  setStartedAt = Date.now();
   document.getElementById("figma-active-pin").style.display = "none";
   currentSession = 1;
   freeBreakLeft = FREE_BREAK_SEC;
@@ -2294,11 +2376,26 @@ function addPauseLine(memberId, pct, title) {
   track.appendChild(line);
 }
 
+// 라이브 일시정지: 둘 다 '집중 재개'를 눌러야(2/2) 다시 시작
+let resumeReady = false;
+
+function resetResumeUI() {
+  resumeReady = false;
+  const btn = document.getElementById("btn-resume");
+  if (btn) {
+    btn.disabled = false;
+    btn.innerText = "집중 재개";
+  }
+  const ready = document.getElementById("pause-ready");
+  if (ready) ready.hidden = true;
+}
+
 function pauseWork() {
   if (isPaused) return;
   isPaused = true;
   pauseSec = 0;
   lastWallTime = Date.now();
+  resetResumeUI();
 
   const box = document.getElementById("pause-reason-box");
   box.dataset.partnerPaused = "false";
@@ -2321,6 +2418,7 @@ function syncPartnerPause(name) {
   isPaused = true;
   pauseSec = 0;
   lastWallTime = Date.now();
+  resetResumeUI();
 
   const box = document.getElementById("pause-reason-box");
   box.dataset.partnerPaused = "true";
@@ -2349,9 +2447,40 @@ function clearPartnerPause() {
 }
 
 function resumeWork() {
+  // 라이브: 내 준비만 표시하고, 친구도 누르면(2/2) 같이 재개
+  if (partnerId !== null && isPaused) {
+    resumeReady = true;
+    const btn = document.getElementById("btn-resume");
+    if (btn) {
+      btn.disabled = true;
+      btn.innerText = "친구를 기다리는 중";
+    }
+    checkLiveResume();
+    return;
+  }
+  finishResume();
+}
+
+function checkLiveResume() {
+  if (!isPaused || partnerId === null) return;
+  const guest = Array.isArray(guests) ? guests.find((g) => g.memberId === partnerId) : null;
+  // 친구가 준비됐거나, 이미 재개했으면(내가 마지막으로 누른 경우) 준비된 것으로 봄
+  const partnerReady =
+    demoFriendId === partnerId || guest?.resumeReady === true || (guest && guest.isPaused === false);
+  const count = (resumeReady ? 1 : 0) + (partnerReady && (resumeReady || guest?.resumeReady) ? 1 : 0);
+  const ready = document.getElementById("pause-ready");
+  if (ready) {
+    ready.hidden = false;
+    ready.innerText = `재개 준비 ${Math.min(2, count)}/2`;
+  }
+  if (resumeReady && partnerReady) finishResume();
+}
+
+function finishResume() {
   const box = document.getElementById("pause-reason-box");
   if (box.dataset.partnerPaused === "true") {
     clearPartnerPause();
+    resetResumeUI();
     return;
   }
 
@@ -2364,6 +2493,7 @@ function resumeWork() {
 
   box.style.display = "none";
   document.getElementById("btn-pause-toggle").style.display = "flex";
+  resetResumeUI();
   updateWorkBadges();
 }
 
@@ -2798,6 +2928,7 @@ function openLobby() {
   switchScreen("screen-live-lobby");
 
   collabSince = Date.now();
+  lobbyOpenedAt = Date.now();
   lobbyPartnerSig = "";
   lobbyPartnerMovedAt = Date.now();
   renderLobbyTokens();
@@ -2826,6 +2957,7 @@ function renderLobbyTokens() {
 const LOBBY_MY_Y = 34;
 const LOBBY_PARTNER_Y = 72;
 let lobbyPartnerSig = "";
+let lobbyOpenedAt = 0;
 let lobbyPartnerMovedAt = 0;
 
 function setLobbyChoice(choice) {
@@ -2896,6 +3028,69 @@ function initLobbyDrag() {
   });
 }
 
+// ------------------------------------------
+// 라이브: 누구든 앞서 나가면 뒤에 있는 사람이 그 화면으로 따라감
+// ------------------------------------------
+const STAGE_PHASE = { WORK: 1, BREAK: 2, RETURN: 3 };
+
+function stageOf(st, session) {
+  if (st === "LIVE_LOBBY") return 9999;
+  if (STAGE_PHASE[st]) return (session || 1) * 10 + STAGE_PHASE[st];
+  return -1; // 타이머 설정 · 홈 등 (세트 시작 전)
+}
+
+let followLock = 0;
+function followPartnerIfAhead() {
+  if (partnerId === null || demoFriendId === partnerId) return;
+  if (Date.now() < followLock) return;
+  const g = Array.isArray(guests) ? guests.find((x) => x.memberId === partnerId) : null;
+  if (!g || !g.activeState) return;
+  const inSet = ["WORK", "BREAK", "RETURN", "LIVE_LOBBY"].includes(g.activeState);
+  if (!inSet) return;
+
+  // 친구가 새 세트를 먼저 시작함 → 나도 그 세트로 (타이머 설정 · 대기방 · 이전 세트 어디에 있든)
+  const partnerNewerSet = (g.setStartedAt || 0) > setStartedAt + 3000;
+  if (partnerNewerSet && g.activeState !== "LIVE_LOBBY") {
+    followLock = Date.now() + 1500;
+    if (typeof g.totalSessions === "number") totalSessions = g.totalSessions;
+    startSet();
+    setStartedAt = g.setStartedAt;
+    jumpToPartnerStage(g);
+    return;
+  }
+
+  // 같은 세트 안에서 친구가 더 앞 단계
+  const mine = stageOf(state, currentSession);
+  const theirs = stageOf(g.activeState, g.session);
+  if (mine >= 0 && theirs > mine) {
+    followLock = Date.now() + 1500;
+    jumpToPartnerStage(g);
+    return;
+  }
+  // 같은 단계면 남은 시간이 더 적은(앞선) 쪽에 맞춤
+  if (mine >= 0 && theirs === mine && ["WORK", "BREAK"].includes(state) && typeof g.timeLeft === "number" && g.timeLeft < timeLeft - 3) {
+    timeLeft = g.timeLeft;
+  }
+}
+
+function jumpToPartnerStage(g) {
+  const st = g.activeState;
+  if (st === "LIVE_LOBBY") {
+    openLobby();
+    return;
+  }
+  if (typeof g.session === "number") currentSession = g.session;
+  if (st === "WORK") {
+    startWork();
+    if (typeof g.timeLeft === "number") timeLeft = Math.min(timeLeft, g.timeLeft);
+  } else if (st === "BREAK") {
+    openBreak();
+    if (typeof g.timeLeft === "number") timeLeft = Math.min(timeLeft, g.timeLeft);
+  } else if (st === "RETURN") {
+    enterGate(false);
+  }
+}
+
 function syncLobby() {
   const partner = MEMBERS[partnerId];
   if (!partner) return;
@@ -2904,7 +3099,7 @@ function syncLobby() {
     : null;
   let pChoice = "STOP";
   if (guest?.inLiveLobby) pChoice = guest.lobbyChoice || "STOP";
-  else if (demoFriendId === partnerId) pChoice = lobbyChoice;
+  else if (demoFriendId === partnerId) pChoice = Date.now() - lobbyOpenedAt > 3000 ? "CONTINUE" : "STOP";
   const px = pChoice === "CONTINUE" ? 75 : 25;
   const py = LOBBY_PARTNER_Y;
 
@@ -2927,21 +3122,12 @@ function syncLobby() {
     pToken.style.top = `${py}%`;
   }
 
-  const status = document.getElementById("lobby-sync-status");
-  if (lobbyChoice === "CONTINUE" && pChoice === "CONTINUE") {
-    status.innerText = "모두 준비 완료 · 곧 시작합니다";
-    if (!lobbyLock) {
-      lobbyLock = true;
-      setTimeout(() => {
-        if (state === "LIVE_LOBBY") startSet();
-      }, 1200);
-    }
-  } else if (lobbyChoice === "CONTINUE") {
-    status.innerText = `${partner.name} 대기 중`;
-  } else if (pChoice === "CONTINUE") {
-    status.innerText = `${partner.name} 준비 완료`;
-  } else {
-    status.innerText = "멈추기 대기 중";
+  // 둘 다 '계속'이면 다음 세트 시작 (상태 문구는 표시하지 않음)
+  if (lobbyChoice === "CONTINUE" && pChoice === "CONTINUE" && !lobbyLock) {
+    lobbyLock = true;
+    setTimeout(() => {
+      if (state === "LIVE_LOBBY") startSet();
+    }, 1200);
   }
 }
 
@@ -3024,6 +3210,11 @@ function syncRoomState() {
     my.cursorX = cursorPos.x;
     my.cursorY = cursorPos.y;
     my.brainGymPassed = gatePassed;
+    my.resumeReady = resumeReady;
+    my.setStartedAt = setStartedAt;
+    my.session = currentSession;
+    my.timeLeft = timeLeft;
+    my.totalSessions = totalSessions;
   }
 
   if (
@@ -3046,6 +3237,8 @@ function syncRoomState() {
   }
 
   if (isCollabState()) syncSetupCollab();
+  if (isPaused && partnerId !== null) checkLiveResume();
+  followPartnerIfAhead();
   if (state === "RETURN" && partnerId !== null) syncGateStatus();
   if (state === "LIVE_LOBBY" && partnerId !== null) syncLobby();
 
@@ -3075,13 +3268,6 @@ function syncRoomState() {
             ? `${subj} 일시정지 중...`
             : `${subj} 공부하는 중...`;
           if (guest.isPaused && !isPaused) syncPartnerPause(m.name);
-          else if (
-            !guest.isPaused &&
-            isPaused &&
-            document.getElementById("pause-reason-box").dataset
-              .partnerPaused === "true"
-          )
-            clearPartnerPause();
         } else if (demoFriendId === m.id) {
           fillEl.style.width = gaugeWidth(myPct);
           bubbleEl.innerText = isPaused
@@ -3139,8 +3325,13 @@ function switchScreen(id) {
   if (collab) {
     const on = ["screen-setup", "screen-break", "screen-live-lobby"].includes(id) && partnerId !== null;
     collab.style.display = on ? "block" : "none";
-    // 화면이 바뀌면 이전 화면의 메모는 숨김
+    // 화면이 바뀌면 이전 화면의 메모는 숨김 (이 화면의 메모만 다시 그림)
     document.getElementById("figma-active-pin").style.display = "none";
+    const pinsWrap = document.getElementById("live-pins");
+    if (pinsWrap) {
+      pinsWrap.dataset.html = "";
+      pinsWrap.innerHTML = "";
+    }
     document.getElementById("figma-comment-input-box").style.display = "none";
   }
 
