@@ -1347,6 +1347,7 @@ body {
 .btn-add-session {
   align-self: center;
   display: flex;
+  justify-content: center;
   padding: 0;
   border: none;
   background: none;
@@ -2888,6 +2889,11 @@ body:has(#screen-setup.active) .brand-logo {
   #screen-vocab .phone-scroll > * {
     width: 100%;
     max-width: 720px;
+  }
+
+  /* 세션 추가(+) 버튼: 카드들과 같은 720px 단의 가운데에 */
+  #screen-setup .phone-scroll > .btn-add-session {
+    align-self: flex-start;
   }
 
   .cal-title {
