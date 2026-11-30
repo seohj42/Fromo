@@ -727,7 +727,7 @@ function draw() {
 }
 
 // 촬영용: 카메라 영상은 보여 주지 않고 얼굴 · 손 인식 점만 표시 (데모 바 '화면 가림'으로 켜고 끔)
-let camPrivacy = true;
+let camPrivacy = false;
 
 function toggleCamPrivacy() {
   camPrivacy = !camPrivacy;
