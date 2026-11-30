@@ -534,6 +534,29 @@ let focusSession = false;
 
 function setFocusSession(on) {
   focusSession = Boolean(on);
+  setupChangedAt = Date.now();
+}
+
+// 라이브 타이머 설정: 마지막으로 바꾼 사람의 세션 수 · 집중 세션을 서로 따라감
+let setupChangedAt = 0;
+
+function syncSetupFromPartner(g) {
+  if (!g || typeof g.setupAt !== "number" || g.setupAt <= setupChangedAt) return;
+  setupChangedAt = g.setupAt;
+  let changed = false;
+  if (typeof g.setupSessions === "number" && g.setupSessions !== totalSessions) {
+    totalSessions = g.setupSessions;
+    changed = true;
+  }
+  if (typeof g.setupFocus === "boolean" && g.setupFocus !== focusSession) {
+    focusSession = g.setupFocus;
+    const t = document.getElementById("focus-session-toggle");
+    if (t) t.checked = focusSession;
+  }
+  if (changed) {
+    renderSessions();
+    updateEndTime();
+  }
 }
 
 function skipGateForFocus() {
@@ -1886,9 +1909,6 @@ function openSetup() {
   collabSince = Date.now() - 10 * 60 * 1000;
   document.getElementById("figma-comment-input-box").style.display = "none";
   document.getElementById("figma-active-pin").style.display = "none";
-  if (partnerId !== null && typeof shared?.liveSharedSessions === "number") {
-    totalSessions = shared.liveSharedSessions;
-  }
   renderSessions();
   updateEndTime();
   switchScreen("screen-setup");
@@ -1918,7 +1938,7 @@ function renderSessions() {
 function addSession() {
   if (totalSessions >= 6) return;
   totalSessions++;
-  if (partnerId !== null && shared) shared.liveSharedSessions = totalSessions;
+  setupChangedAt = Date.now();
   renderSessions();
   updateEndTime();
 }
@@ -1926,7 +1946,7 @@ function addSession() {
 function removeSession() {
   if (totalSessions <= 2) return;
   totalSessions--;
-  if (partnerId !== null && shared) shared.liveSharedSessions = totalSessions;
+  setupChangedAt = Date.now();
   renderSessions();
   updateEndTime();
 }
@@ -2146,15 +2166,7 @@ function syncSetupCollab() {
   }
 
   renderLivePins();
-  if (state !== "SETUP") return;
-  if (
-    typeof shared?.liveSharedSessions === "number" &&
-    shared.liveSharedSessions !== totalSessions
-  ) {
-    totalSessions = shared.liveSharedSessions;
-    renderSessions();
-    updateEndTime();
-  }
+  if (state === "SETUP") syncSetupFromPartner(guest);
 }
 
 // ==========================================
@@ -2394,8 +2406,33 @@ function resetResumeUI() {
   if (ready) ready.hidden = true;
 }
 
+// 일시정지: 먼저 사유를 적고 '일시정지'를 누르면 멈춤 (사유는 라이브 친구에게도 보임)
+let pauseReason = "";
+
+function showPauseStep(step) {
+  document.getElementById("pause-step-reason").hidden = step !== "reason";
+  document.getElementById("pause-step-paused").hidden = step !== "paused";
+}
+
 function pauseWork() {
   if (isPaused) return;
+  const box = document.getElementById("pause-reason-box");
+  box.dataset.partnerPaused = "false";
+  box.style.display = "flex";
+  showPauseStep("reason");
+  const inp = document.getElementById("pause-reason-input");
+  inp.value = "";
+  setTimeout(() => inp.focus(), 30);
+}
+
+function cancelPause() {
+  if (isPaused) return;
+  document.getElementById("pause-reason-box").style.display = "none";
+}
+
+function confirmPause() {
+  if (isPaused) return;
+  pauseReason = document.getElementById("pause-reason-input").value.trim() || "사유 없음";
   isPaused = true;
   pauseSec = 0;
   lastWallTime = Date.now();
@@ -2406,10 +2443,10 @@ function pauseWork() {
   box.dataset.partnerPaused = "false";
   document.getElementById("btn-pause-toggle").style.display = "none";
   box.style.display = "flex";
-  document.getElementById("pause-reason-input").style.display = "block";
-  document.getElementById("pause-reason-input").value = "";
-  document.getElementById("paused-elapsed-sec").innerText = "0";
-  setTimeout(() => document.getElementById("pause-reason-input")?.focus(), 30);
+  showPauseStep("paused");
+  box.querySelector("#pause-warning").innerHTML =
+    `일시정지 (<span id="paused-elapsed-sec">0</span>초 경과)`;
+  document.getElementById("pause-reason-text").innerText = `"${pauseReason}"`;
 
   addPauseLine(
     myId,
@@ -2418,7 +2455,7 @@ function pauseWork() {
   );
 }
 
-function syncPartnerPause(name, pauseId) {
+function syncPartnerPause(name, pauseId, reason) {
   if (isPaused) return;
   isPaused = true;
   pauseSec = 0;
@@ -2430,9 +2467,10 @@ function syncPartnerPause(name, pauseId) {
   box.dataset.partnerPaused = "true";
   document.getElementById("btn-pause-toggle").style.display = "none";
   box.style.display = "flex";
-  document.getElementById("pause-reason-input").style.display = "none";
-  box.querySelector(".pause-warning").innerHTML =
+  showPauseStep("paused");
+  box.querySelector("#pause-warning").innerHTML =
     `${name} 일시정지 (<span id="paused-elapsed-sec">0</span>초 경과)`;
+  document.getElementById("pause-reason-text").innerText = reason ? `"${reason}"` : "";
 
   addPauseLine(
     partnerId,
@@ -2447,7 +2485,7 @@ function clearPartnerPause() {
   const box = document.getElementById("pause-reason-box");
   box.dataset.partnerPaused = "false";
   box.style.display = "none";
-  box.querySelector(".pause-warning").innerHTML =
+  box.querySelector("#pause-warning").innerHTML =
     `일시정지 (<span id="paused-elapsed-sec">0</span>초 경과)`;
   document.getElementById("btn-pause-toggle").style.display = "flex";
 }
@@ -2494,8 +2532,7 @@ function finishResume() {
     return;
   }
 
-  const reason =
-    document.getElementById("pause-reason-input").value.trim() || "사유 없음";
+  const reason = pauseReason || "사유 없음";
   isPaused = false;
   lastWallTime = Date.now();
   pauseCount++;
@@ -3063,6 +3100,11 @@ function followPartnerIfAhead() {
   if (partnerNewerSet && g.activeState !== "LIVE_LOBBY") {
     followLock = Date.now() + 1500;
     if (typeof g.totalSessions === "number") totalSessions = g.totalSessions;
+    if (typeof g.setupFocus === "boolean") {
+      focusSession = g.setupFocus;
+      const t = document.getElementById("focus-session-toggle");
+      if (t) t.checked = focusSession;
+    }
     startSet();
     setStartedAt = g.setStartedAt;
     jumpToPartnerStage(g);
@@ -3231,6 +3273,11 @@ function syncRoomState() {
     my.resumeReadyId = resumeReady ? activePauseId : my.resumeReadyId || 0;
     my.pauseId = isPaused ? activePauseId : my.pauseId || 0;
     my.lastResumedPauseId = lastResumedPauseId;
+    my.pauseReason = isPaused && document.getElementById("pause-reason-box")?.dataset.partnerPaused !== "true" ? pauseReason : "";
+    // 타이머 설정(세션 수 · 집중 세션)을 친구와 맞추기 위한 값
+    my.setupSessions = totalSessions;
+    my.setupFocus = focusSession;
+    my.setupAt = setupChangedAt;
     my.setStartedAt = setStartedAt;
     my.session = currentSession;
     my.timeLeft = timeLeft;
@@ -3307,7 +3354,7 @@ function syncRoomState() {
             guest.pauseId !== lastResumedPauseId &&
             guest.lastResumedPauseId !== guest.pauseId
           )
-            syncPartnerPause(m.name, guest.pauseId);
+            syncPartnerPause(m.name, guest.pauseId, guest.pauseReason);
         } else if (demoFriendId === m.id) {
           fillEl.style.width = gaugeWidth(myPct);
           bubbleEl.innerText = isPaused
