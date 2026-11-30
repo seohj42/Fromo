@@ -1432,7 +1432,10 @@ function getLiveGuests() {
 function getLiveMateIds() {
   if (partnerId === null) return [];
   const ids = new Set(getLiveGuests().map((g) => g.memberId));
-  ids.add(partnerId);
+  // 짝 친구는 실제로 같은 화면 흐름(설정 · 집중 · 휴식 · 관문 · 대기방)에 들어와 있을 때만 함께하는 사람으로 봄
+  const pg = Array.isArray(guests) ? guests.find((g) => g.memberId === partnerId) : null;
+  if (demoFriendId === partnerId || (pg && ["SETUP", ...IN_SET_STATES].includes(pg.activeState)))
+    ids.add(partnerId);
   ids.delete(myId);
   return [...ids];
 }
@@ -2419,14 +2422,17 @@ function fmtAgo(min) {
 }
 
 // 스터디룸에 앉는 사람: 나 + (같이 접속한 친구) 또는 (하루 안에 기록을 남긴 친구 고스트)
+// 자리 종류: 나 / 함께 공부 중(라이브) / 온라인이지만 아직 안 들어옴(반투명) / 고스트(지난 기록)
+function seatKind(id) {
+  if (id === myId) return "me";
+  if (getLiveMateIds().includes(id)) return "mate";
+  if (getOnlineIds().has(id)) return "away";
+  if (ghostAgeMin(id) < GHOST_MAX_MIN) return "ghost";
+  return null;
+}
+
 function getStudyRoomMembers() {
-  if (partnerId !== null) {
-    const mates = getLiveMateIds();
-    return MEMBERS.filter((m) => m.id === myId || mates.includes(m.id));
-  }
-  return MEMBERS.filter(
-    (m) => m.id === myId || ghostAgeMin(m.id) < GHOST_MAX_MIN,
-  );
+  return MEMBERS.filter((m) => seatKind(m.id) !== null);
 }
 
 function renderStudyRoom() {
@@ -2438,17 +2444,19 @@ function renderStudyRoom() {
 
   stage.innerHTML = visible
     .map((m) => {
-      const isMe = m.id === myId;
-      const isGhost = !isMe && !getLiveMateIds().includes(m.id);
+      const kind = seatKind(m.id);
+      const isGhost = kind === "ghost";
+      const isAway = kind === "away";
       const fillBg = isGhost
         ? "linear-gradient(180deg, #C4B5FD 0%, #8B5CF6 100%)"
         : m.color;
-      // 이름은 표시하지 않고, 고스트만 몇 시간 전 기록인지 표시
-      const label = isGhost ? fmtAgo(ghostAgeMin(m.id)) : "";
+      // 이름은 표시하지 않고, 고스트는 몇 시간 전 기록인지, 온라인 대기자는 '온라인'
+      const label = isGhost ? fmtAgo(ghostAgeMin(m.id)) : isAway ? "온라인" : "";
+      const bubble = isAway ? `${withSubject(m.name)} 아직 안 들어왔어요` : `${withSubject(m.name)} 공부하는 중...`;
 
       return `
-      <div class="room-seat-card ${isGhost ? "is-ghost" : "is-live"}" id="seat-card-${m.id}" style="--char-accent:${m.color};">
-        <div class="speech-bubble" id="speech-bubble-${m.id}">${withSubject(m.name)} 공부하는 중...</div>
+      <div class="room-seat-card ${isGhost ? "is-ghost" : isAway ? "is-away" : "is-live"}" id="seat-card-${m.id}" style="--char-accent:${m.color};">
+        <div class="speech-bubble" id="speech-bubble-${m.id}">${bubble}</div>
         <div class="seat-main-row">
           <div class="char-desk-unit">
             <img class="char-img char-m${m.id}" src="${isGhost ? m.ghostChar : m.char}" alt="${m.name} 캐릭터" draggable="false" />
@@ -3508,7 +3516,7 @@ function syncRoomState() {
 
   if (state === "START") renderJoinCard();
   adoptJoiner();
-  const mateKey = getLiveMateIds().sort().join(",");
+  const mateKey = getLiveMateIds().sort().join(",") + "|" + [...getOnlineIds()].sort().join(",");
   if (mateKey !== lastMateKey) {
     lastMateKey = mateKey;
     if (state === "WORK") renderStudyRoom();
@@ -3575,6 +3583,10 @@ function syncRoomState() {
           fillEl.style.width = gaugeWidth(0);
           bubbleEl.innerText = `${subj} 준비하는 중...`;
         }
+      } else if (seatKind(m.id) === "away") {
+        // 온라인이지만 아직 방에 안 들어온 친구: 진행 없음, 반투명
+        fillEl.style.width = gaugeWidth(0);
+        bubbleEl.innerText = `${subj} 아직 안 들어왔어요`;
       } else {
         fillEl.style.width = gaugeWidth(myPct);
         bubbleEl.innerText = `${subj} 공부하는 중...`;

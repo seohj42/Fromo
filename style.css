@@ -3963,3 +3963,18 @@ body {
   color: #fdfdfb;
   cursor: default;
 }
+
+/* 온라인이지만 아직 방에 안 들어온 친구: 반투명 → 들어오면 불투명 */
+.room-seat-card.is-away {
+  transition: opacity 0.3s;
+}
+
+.room-seat-card.is-away .char-img,
+.room-seat-card.is-away .vertical-gauge-track,
+.room-seat-card.is-away .speech-bubble {
+  opacity: 0.4;
+}
+
+.room-seat-card.is-away .seat-name {
+  color: var(--online-green);
+}
