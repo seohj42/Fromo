@@ -2423,10 +2423,14 @@ function fmtAgo(min) {
 
 // 스터디룸에 앉는 사람: 나 + (같이 접속한 친구) 또는 (하루 안에 기록을 남긴 친구 고스트)
 // 자리 종류: 나 / 함께 공부 중(라이브) / 온라인이지만 아직 안 들어옴(반투명) / 고스트(지난 기록)
+// 라이브 중: 나 · 함께 공부 중(불투명) · 온라인인데 아직 안 들어옴(반투명)만 — 고스트는 숨김
+// 혼자 공부: 나 · 온라인 대기(반투명) · 하루 안에 기록이 있는 친구의 고스트
 function seatKind(id) {
   if (id === myId) return "me";
-  if (getLiveMateIds().includes(id)) return "mate";
+  const mates = getLiveMateIds();
+  if (mates.includes(id)) return "mate";
   if (getOnlineIds().has(id)) return "away";
+  if (mates.length > 0) return null;
   if (ghostAgeMin(id) < GHOST_MAX_MIN) return "ghost";
   return null;
 }
@@ -3319,7 +3323,8 @@ function followPartnerIfAhead() {
     return;
   }
 
-  // 같은 세트 안에서 친구가 더 앞 단계
+  // 같은 세트 안에서 친구가 더 앞 단계 (이전 세트의 대기방에 남아 있는 친구는 따라가지 않음)
+  if ((g.setRev || 0) !== setRev) return;
   const mine = stageOf(state, currentSession);
   const theirs = stageOf(g.activeState, g.session);
   if (mine >= 0 && theirs > mine) {
@@ -3382,12 +3387,12 @@ function syncLobby() {
     pToken.style.top = `${py}%`;
   }
 
-  // 둘 다 '계속'이면 다음 세트 시작 (상태 문구는 표시하지 않음)
+  // 둘 다 '계속'이면 다 같이 타이머 설정으로 (거기서 누가 시작하면 모두 따라감)
   if (lobbyChoice === "CONTINUE" && pChoice === "CONTINUE" && !lobbyLock) {
     lobbyLock = true;
     setTimeout(() => {
-      if (state === "LIVE_LOBBY") startSet();
-    }, 1200);
+      if (state === "LIVE_LOBBY") openSetup();
+    }, 800);
   }
 }
 
