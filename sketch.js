@@ -299,6 +299,7 @@ function connectPartyAsync() {
       });
       refreshProfiles(true);
       refreshCalendarColors(true);
+      restoreVocabFromBackup();
     });
 
     profilesStore = partyLoadShared("fromo_profiles", undefined, () => refreshProfiles(true));
@@ -1405,6 +1406,7 @@ function gradeQuiz() {
       if (shared?.vocab) {
         const entry = shared.vocab.find((v) => v.word === item.word);
         if (entry) entry.wrongCount = (entry.wrongCount || 0) + 1;
+        backupVocab();
       }
     }
   });
@@ -1597,6 +1599,68 @@ function openVocab() {
   switchScreen("screen-vocab");
 }
 
+// 영단어장 백업: 공유 서버(데모 서버)는 재시작되면 비워질 수 있어서,
+// 이 기기에도 단어장을 저장해 두고 접속할 때 서버에 없는 단어를 다시 채움.
+// 지운 단어는 vocabDeleted 에 기록해서 백업 때문에 되살아나지 않게 함.
+const VOCAB_BACKUP_KEY = "fromo_vocab_backup_v1";
+let vocabRestored = false;
+
+function vocabKey(word) {
+  return String(word || "").trim().toLowerCase();
+}
+
+function readVocabBackup() {
+  try {
+    const d = JSON.parse(localStorage.getItem(VOCAB_BACKUP_KEY));
+    if (d && Array.isArray(d.list)) {
+      return { list: d.list, deleted: Array.isArray(d.deleted) ? d.deleted : [] };
+    }
+  } catch (e) {}
+  return { list: [], deleted: [] };
+}
+
+function writeVocabBackup(list, deleted) {
+  try {
+    localStorage.setItem(
+      VOCAB_BACKUP_KEY,
+      JSON.stringify({ list, deleted, savedAt: Date.now() })
+    );
+  } catch (e) {}
+}
+
+function backupVocab() {
+  if (!vocabRestored || !Array.isArray(shared?.vocab)) return;
+  const b = readVocabBackup();
+  const deleted = [
+    ...new Set([...b.deleted, ...(shared.vocabDeleted || [])].map(vocabKey)),
+  ].filter((w) => !shared.vocab.some((v) => vocabKey(v.word) === w));
+  writeVocabBackup(JSON.parse(JSON.stringify(shared.vocab)), deleted);
+}
+
+function restoreVocabFromBackup() {
+  if (!shared) return;
+  if (!Array.isArray(shared.vocab)) shared.vocab = structuredClone(DEFAULT_VOCAB);
+  if (!Array.isArray(shared.vocabDeleted)) shared.vocabDeleted = [];
+
+  const b = readVocabBackup();
+  const deleted = new Set([...b.deleted, ...shared.vocabDeleted].map(vocabKey));
+  const have = new Set(shared.vocab.map((v) => vocabKey(v.word)));
+
+  b.list.forEach((v) => {
+    const k = vocabKey(v?.word);
+    if (!k || !v.meaning || have.has(k) || deleted.has(k)) return;
+    shared.vocab.push({ word: v.word, meaning: v.meaning, wrongCount: v.wrongCount || 0 });
+    have.add(k);
+  });
+
+  vocabRestored = true;
+  backupVocab();
+  renderVocabList();
+}
+
+// 다른 사람이 추가한 단어도 이 기기에 계속 백업
+setInterval(backupVocab, 5000);
+
 function getVocabList() {
   return shared?.vocab?.length > 0 ? shared.vocab : DEFAULT_VOCAB;
 }
@@ -1631,11 +1695,21 @@ function addVocab() {
   const meaning = mEl.value.trim();
   if (!word || !meaning) return;
 
+  const k = vocabKey(word);
   if (shared) {
     if (!Array.isArray(shared.vocab))
       shared.vocab = structuredClone(DEFAULT_VOCAB);
     shared.vocab.push({ word, meaning, wrongCount: 0 });
+    if (Array.isArray(shared.vocabDeleted)) {
+      const i = shared.vocabDeleted.findIndex((w) => vocabKey(w) === k);
+      if (i >= 0) shared.vocabDeleted.splice(i, 1);
+    }
   }
+  // 이 기기에도 바로 저장 (서버에 아직 연결 전이어도 다음 접속 때 채워짐)
+  const b = readVocabBackup();
+  if (!b.list.some((v) => vocabKey(v.word) === k)) b.list.push({ word, meaning, wrongCount: 0 });
+  writeVocabBackup(b.list, b.deleted.filter((w) => vocabKey(w) !== k));
+  backupVocab();
   wEl.value = "";
   mEl.value = "";
   renderVocabList();
@@ -1643,7 +1717,18 @@ function addVocab() {
 
 function removeVocab(idx) {
   if (shared?.vocab?.length > 3) {
+    const k = vocabKey(shared.vocab[idx]?.word);
     shared.vocab.splice(idx, 1);
+    if (k) {
+      if (!Array.isArray(shared.vocabDeleted)) shared.vocabDeleted = [];
+      if (!shared.vocabDeleted.includes(k)) shared.vocabDeleted.push(k);
+      const b = readVocabBackup();
+      writeVocabBackup(
+        b.list.filter((v) => vocabKey(v.word) !== k),
+        [...new Set([...b.deleted, k])]
+      );
+    }
+    backupVocab();
     renderVocabList();
   }
 }
