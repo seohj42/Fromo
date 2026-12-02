@@ -2475,6 +2475,8 @@ function startWork() {
   isPaused = false;
   switchScreen("screen-work");
   stopCam();
+  // 서버에 남아 있던 예전 불시검문 신호는 무시 (안 그러면 세션 시작하자마자 카메라가 켜짐)
+  lastTriggerId = shared?.liveCheckTrigger || 0;
 
   renderStepBlocks("session-step-blocks", "WORK");
   renderStudyRoom();
