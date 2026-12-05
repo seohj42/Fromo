@@ -546,9 +546,38 @@ function partnerGuest() {
   return Array.isArray(guests) ? guests.find((g) => g.memberId === partnerId) : null;
 }
 
+// 타이머 설정 화면에 같이 있는 친구들 (짝으로 이어진 사람 모두, 2명이든 3명이든)
+let setupGroupIds = new Set();
+function getSetupGroupIds() {
+  const list = (Array.isArray(guests) ? guests : []).filter(
+    (g) => typeof g.memberId === "number" && g.memberId !== myId && g.activeState === "SETUP" && isGuestAlive(g),
+  );
+  const group = new Set([myId]);
+  const partners = new Map([[myId, partnerId]]);
+  list.forEach((g) => partners.set(g.memberId, g.livePartnerId ?? null));
+  let grew = true;
+  while (grew) {
+    grew = false;
+    list.forEach((g) => {
+      if (group.has(g.memberId)) return;
+      const linked =
+        group.has(g.livePartnerId) || [...group].some((id) => partners.get(id) === g.memberId);
+      if (linked) {
+        group.add(g.memberId);
+        grew = true;
+      }
+    });
+  }
+  group.delete(myId);
+  return [...group];
+}
+
 function bumpSetupRev() {
-  const g = partnerGuest();
-  setupRev = Math.max(setupRev, g?.setupRev || 0) + 1;
+  const ids = new Set([partnerId, ...setupGroupIds]);
+  const top = (Array.isArray(guests) ? guests : [])
+    .filter((g) => ids.has(g.memberId))
+    .reduce((m, g) => Math.max(m, g.setupRev || 0), 0);
+  setupRev = Math.max(setupRev, top) + 1;
 }
 
 function syncSetupFromPartner(g) {
@@ -2074,6 +2103,34 @@ function getStudyingGuests() {
   );
 }
 
+// 타이머 설정 화면에 들어가 있는 친구들 (아직 시작 전)
+function getSetupGuests() {
+  if (!Array.isArray(guests)) return [];
+  return guests.filter(
+    (g) => typeof g.memberId === "number" && g.memberId !== myId && g.activeState === "SETUP" && isGuestAlive(g),
+  );
+}
+
+// 타이머 설정 중인 친구에게 바로 합류 (아직 시작 전이라 요청 없이 같은 설정 화면으로)
+let joinTargetSetup = false;
+function joinSetup(id) {
+  const g = getSetupGuests().find((x) => x.memberId === id);
+  if (!g) {
+    startStudy();
+    return;
+  }
+  partnerId = id;
+  partnerWasPresent = false;
+  if (typeof g.setupSessions === "number") totalSessions = g.setupSessions;
+  if (typeof g.setupFocus === "boolean") {
+    focusSession = g.setupFocus;
+    const t = document.getElementById("focus-session-toggle");
+    if (t) t.checked = focusSession;
+  }
+  if (typeof g.setupRev === "number") setupRev = g.setupRev;
+  openSetup();
+}
+
 function withSubjectGa(name) {
   // 받침이 있는 이름은 '효정이가', 없는 이름은 '승주가'
   const code = name.charCodeAt(name.length - 1) - 0xac00;
@@ -2089,6 +2146,23 @@ function renderJoinCard() {
   const label = document.getElementById("home-focus-label");
   const time = document.getElementById("home-focus-time");
   const cta = document.getElementById("home-focus-cta-text");
+  // 공부 중인 사람은 없고 타이머 설정 중인 친구가 있으면: 초록 카드로 '타이머 설정 중'
+  const setupGuests = target ? [] : getSetupGuests();
+  if (setupGuests.length) {
+    const st = setupGuests.find((g) => typeof g.livePartnerId === "number" && setupGuests.some((x) => x.memberId === g.livePartnerId)) || setupGuests[0];
+    joinTargetId = st.memberId;
+    joinTargetSetup = true;
+    card.classList.add("is-join");
+    const names = setupGuests.map((g) => MEMBERS[g.memberId]?.name).filter(Boolean);
+    label.innerText = names.length > 1
+      ? `지금 ${names.join(" · ")} 같이 타이머 설정 중이에요`
+      : `지금 ${withSubjectGa(names[0])} 타이머 설정 중이에요`;
+    time.classList.add("is-text");
+    time.innerText = "타이머 설정 중";
+    cta.innerText = "참가하기";
+    return;
+  }
+  joinTargetSetup = false;
   if (!target) {
     if (joinTargetId !== null) {
       joinTargetId = null;
@@ -2144,7 +2218,8 @@ function renderJoinCard() {
 }
 
 function onFocusCta() {
-  if (joinTargetId !== null) requestJoin(joinTargetId);
+  if (joinTargetId !== null && joinTargetSetup) joinSetup(joinTargetId);
+  else if (joinTargetId !== null) requestJoin(joinTargetId);
   else startStudy();
 }
 
@@ -2285,6 +2360,17 @@ function joinLive(id) {
 }
 
 // 혼자 공부하는데 누가 나를 따라 들어오면, 나도 그 친구와 라이브로 전환
+// 혼자 타이머 설정 중인데 친구가 '참가하기'로 들어오면 그 친구와 같이 설정
+function adoptSetupJoiner() {
+  if (state !== "SETUP" || partnerId !== null) return;
+  const joiner = getSetupGuests().find((g) => g.livePartnerId === myId);
+  if (!joiner) return;
+  partnerId = joiner.memberId;
+  partnerWasPresent = false;
+  switchScreen("screen-setup"); // 같이 쓰는 메모 칸 켜기
+  showToast(`${withSubjectGa(MEMBERS[partnerId].name)} 참가했어요`);
+}
+
 function adoptJoiner() {
   if (partnerId !== null || !["WORK", "BREAK", "RETURN"].includes(state)) return;
   const joiner = getStudyingGuests().find((g) => g.livePartnerId === myId);
@@ -2389,6 +2475,10 @@ function clickProfile(id) {
     requestJoin(id);
     return;
   }
+  if (getSetupGuests().some((g) => g.memberId === id)) {
+    joinSetup(id);
+    return;
+  }
   if (id !== myId && getOnlineIds().has(id)) {
     partnerId = id;
     partnerWasPresent = false;
@@ -2402,6 +2492,12 @@ function startStudy() {
   if (studying.length) {
     const t = studying.find((g) => typeof g.livePartnerId === "number") || studying[0];
     requestJoin(t.memberId);
+    return;
+  }
+  // 타이머 설정 중인 친구가 있으면 그 설정 화면으로 합류
+  const setupGuests = getSetupGuests();
+  if (setupGuests.length) {
+    joinSetup(setupGuests[0].memberId);
     return;
   }
   const onlineFriend = MEMBERS.find(
@@ -2627,7 +2723,8 @@ function renderLivePins() {
   const wrap = document.getElementById("live-pins");
   if (!wrap) return;
   // 라이브 방에 있는 모두(2명이든 3명이든)의 메모
-  const ids = partnerId !== null ? [myId, ...new Set([partnerId, ...getLiveMateIds()])] : [myId];
+  const mateIds = state === "SETUP" ? getSetupGroupIds() : getLiveMateIds();
+  const ids = partnerId !== null ? [myId, ...new Set([partnerId, ...mateIds])] : [myId];
   const html = ids
     .map((id) => {
       const pin = getVisiblePin(id);
@@ -2682,7 +2779,7 @@ function syncSetupCollab() {
   // 휴대폰에는 마우스 커서가 없으므로 커서는 보여 주지 않고, 친구가 누른 위치만 잠깐 표시
   cursorEl.style.display = "none";
   // 같은 방 친구 모두의 누른 위치 표시
-  const mateIds = new Set([partnerId, ...getLiveMateIds()]);
+  const mateIds = new Set([partnerId, ...(state === "SETUP" ? getSetupGroupIds() : getLiveMateIds())]);
   (Array.isArray(guests) ? guests : []).forEach((g) => {
     if (!mateIds.has(g.memberId) || g.activeState !== state || !g.tapAt) return;
     if (partnerTapSeen.get(g.memberId) === g.tapAt) return;
@@ -2691,7 +2788,12 @@ function syncSetupCollab() {
   });
 
   renderLivePins();
-  if (state === "SETUP") syncSetupFromPartner(guest);
+  if (state === "SETUP") {
+    setupGroupIds = new Set(getSetupGroupIds());
+    (Array.isArray(guests) ? guests : [])
+      .filter((g) => g.memberId === partnerId || setupGroupIds.has(g.memberId))
+      .forEach((g) => syncSetupFromPartner(g));
+  }
 }
 
 // ==========================================
@@ -3687,7 +3789,11 @@ function followPartnerIfAhead() {
   if (Date.now() < followLock) return;
   // 함께하는 사람 중 가장 앞서 있는 사람을 기준으로
   const candidates = (Array.isArray(guests) ? guests : []).filter(
-    (x) => x.memberId === partnerId || getLiveMateIds().includes(x.memberId),
+    (x) =>
+      x.memberId === partnerId ||
+      getLiveMateIds().includes(x.memberId) ||
+      // 타이머 설정을 같이 하던 친구가 먼저 시작하면 따라감
+      (state === "SETUP" && setupGroupIds.has(x.memberId)),
   );
   const g = candidates.sort(
     (a, b) => (b.setRev || 0) - (a.setRev || 0) || stageOf(b.activeState, b.session) - stageOf(a.activeState, a.session),
@@ -3980,7 +4086,7 @@ function syncRoomState() {
     my.session = currentSession;
     my.timeLeft = timeLeft;
     my.totalSessions = totalSessions;
-    my.livePartnerId = IN_SET_STATES.includes(state) ? partnerId : null;
+    my.livePartnerId = ["SETUP", ...IN_SET_STATES].includes(state) ? partnerId : null;
     my.joinReqTo = joinReq ? joinReq.to : null;
     my.joinReqId = joinReq ? joinReq.id : 0;
     my.joinAnsTo = joinAns.to;
@@ -4009,6 +4115,7 @@ function syncRoomState() {
 
   if (state === "START") renderJoinCard();
   adoptJoiner();
+  adoptSetupJoiner();
   const mateKey = getLiveMateIds().sort().join(",") + "|" + [...getOnlineIds()].sort().join(",");
   if (mateKey !== lastMateKey) {
     lastMateKey = mateKey;
