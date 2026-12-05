@@ -2830,7 +2830,13 @@ body:has(#screen-setup.active) .brand-logo {
 
 .join-modal .modal-tag {
   font-size: 20px;
-  font-weight: 500;
+  font-weight: 600;
+  text-align: left;
+}
+
+/* 바깥 카드 라운딩 = 안쪽 버튼 라운딩(8px) + 버튼과 카드 가장자리 사이 여백(28px) → 모서리가 나란하게 */
+.join-modal {
+  border-radius: 36px;
 }
 
 /* ==========================================

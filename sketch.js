@@ -2124,7 +2124,7 @@ function checkJoinAnswer() {
     const to = joinReq.to;
     cancelJoinRequest();
     if (ok) joinLive(to);
-    else showToast(`${withSubjectGa(name)} 지금은 혼자 공부할래요`);
+    else showToast(`${withSubjectGa(name)} 라이브 신청을 거절했어요. 조금 이따가 다시 해봐요.`);
     return;
   }
   if (Date.now() - joinReq.at > JOIN_TIMEOUT_MS) {
