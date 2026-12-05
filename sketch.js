@@ -363,6 +363,7 @@ function setup() {
   initCamDrag();
   initCursorTrack();
   initShortcutKey();
+  initDemoUiToggle();
 
   startBgWorker(() => {
     renderClocks();
@@ -1328,6 +1329,39 @@ function launchActivityModule(type, phase) {
     startCam("FINGER_COUNT", "");
     nextFingerTarget();
   }
+}
+
+// 데모 기능(아래 데모 버튼들 · 라이브 시뮬레이션) 숨김/보임
+// 화면에 버튼 없이: 홈의 FROMO 로고를 빠르게 5번 탭, 또는 키보드 Shift+D
+const DEMO_UI_KEY = "fromo_demo_ui_v1";
+function setDemoUi(on) {
+  document.documentElement.classList.toggle("demo-off", !on);
+  try { localStorage.setItem(DEMO_UI_KEY, on ? "1" : "0"); } catch (e) {}
+  // 숨길 때 켜져 있던 라이브 시뮬레이션은 끔
+  if (!on && demoFriendId !== null) toggleDemoFriend();
+}
+function toggleDemoUi() {
+  const on = document.documentElement.classList.contains("demo-off");
+  setDemoUi(on);
+  showToast(on ? "데모 기능 켜짐" : "데모 기능 꺼짐");
+}
+function initDemoUiToggle() {
+  let on = false;
+  try { on = localStorage.getItem(DEMO_UI_KEY) === "1"; } catch (e) {}
+  document.documentElement.classList.toggle("demo-off", !on);
+  const logo = document.querySelector(".home-logo-svg");
+  let taps = 0, lastTap = 0;
+  logo?.addEventListener("click", () => {
+    const now = Date.now();
+    taps = now - lastTap < 600 ? taps + 1 : 1;
+    lastTap = now;
+    if (taps >= 5) { taps = 0; toggleDemoUi(); }
+  });
+  window.addEventListener("keydown", (e) => {
+    const t = e.target;
+    if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
+    if (e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && e.code === "KeyD") toggleDemoUi();
+  });
 }
 
 function initShortcutKey() {

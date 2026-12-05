@@ -4009,3 +4009,9 @@ body {
 .room-seat-card.is-away .seat-name {
   color: var(--online-green);
 }
+
+/* 데모 기능 숨김 (로고 5번 탭 / Shift+D 로 전환) */
+html.demo-off .demo-dock,
+html.demo-off .demo-live-toggle {
+  display: none !important;
+}
