@@ -1332,7 +1332,7 @@ function launchActivityModule(type, phase) {
 }
 
 // 데모 기능(아래 데모 버튼들 · 라이브 시뮬레이션) 숨김/보임
-// 화면에 버튼 없이: 홈의 FROMO 로고를 빠르게 5번 탭, 또는 키보드 Shift+D
+// 화면에 버튼 없이: FROMO 로고 1초 꾹 누르기 · 홈 로고 빠르게 5번 탭 · 키보드 Shift+D
 const DEMO_UI_KEY = "fromo_demo_ui_v1";
 function setDemoUi(on) {
   document.documentElement.classList.toggle("demo-off", !on);
@@ -1356,6 +1356,20 @@ function initDemoUiToggle() {
     taps = now - lastTap < 600 ? taps + 1 : 1;
     lastTap = now;
     if (taps >= 5) { taps = 0; toggleDemoUi(); }
+  });
+  // 공부 중 상단 로고는 누르면 홈으로 가므로: 1초 꾹 누르기로 전환 (그 뒤 클릭은 무시)
+  document.querySelectorAll(".brand-logo, .home-logo-svg").forEach((el) => {
+    let timer = null, fired = false;
+    const cancel = () => { clearTimeout(timer); timer = null; };
+    el.addEventListener("pointerdown", () => {
+      fired = false; cancel();
+      timer = setTimeout(() => { fired = true; timer = null; toggleDemoUi(); }, 1000);
+    });
+    ["pointerup", "pointerleave", "pointercancel"].forEach((ev) => el.addEventListener(ev, cancel));
+    el.addEventListener("contextmenu", (e) => e.preventDefault());
+    el.addEventListener("click", (e) => {
+      if (fired) { fired = false; taps = 0; e.preventDefault(); e.stopImmediatePropagation(); }
+    }, true);
   });
   window.addEventListener("keydown", (e) => {
     const t = e.target;
