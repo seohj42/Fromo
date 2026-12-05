@@ -739,7 +739,25 @@ function toggleCamPrivacy() {
   }
 }
 
+// 인식용 캔버스: 카메라 영상을 화면 캔버스와 같은 크기로 그려서 인식 모델에 넘김
+// - 아이폰은 실제 영상 해상도(예: 720×1280)로 인식 좌표가 나와서 점이 화면 밖에 찍히고,
+//   영상 요소를 바로 넘기면 인식이 안 되는 경우가 있음 → 캔버스로 넘기면 크기·좌표가 항상 맞음
+const detectCanvas = document.createElement("canvas");
+const detectCtx = detectCanvas.getContext("2d", { willReadFrequently: true });
+
+function updateDetectCanvas() {
+  const el = video?.elt;
+  if (!el || el.readyState < 2) return false;
+  if (detectCanvas.width !== width || detectCanvas.height !== height) {
+    detectCanvas.width = width;
+    detectCanvas.height = height;
+  }
+  detectCtx.drawImage(el, 0, 0, width, height);
+  return true;
+}
+
 function renderCamFrame() {
+  updateDetectCanvas();
   background(camPrivacy ? 28 : 0);
   if (!camPrivacy) {
     push();
@@ -795,13 +813,13 @@ function startCam(mode, promptText) {
     if (isHand) {
       if (!handPose && typeof ml5 !== "undefined" && ml5.handPose) {
         handPose = ml5.handPose({ maxHands: 2 }, () =>
-          handPose.detectStart(video.elt, (res) => {
+          handPose.detectStart(detectCanvas, (res) => {
             hands = res;
             notifyCamReady();
           }),
         );
       } else if (handPose) {
-        handPose.detectStart(video.elt, (res) => {
+        handPose.detectStart(detectCanvas, (res) => {
           hands = res;
           notifyCamReady();
         });
@@ -809,18 +827,19 @@ function startCam(mode, promptText) {
     } else {
       if (!bodyPose && typeof ml5 !== "undefined" && ml5.bodyPose) {
         bodyPose = ml5.bodyPose("MoveNet", () =>
-          bodyPose.detectStart(video.elt, (res) => {
+          bodyPose.detectStart(detectCanvas, (res) => {
             poses = res;
             notifyCamReady();
           }),
         );
       } else if (bodyPose) {
-        bodyPose.detectStart(video.elt, (res) => {
+        bodyPose.detectStart(detectCanvas, (res) => {
           poses = res;
           notifyCamReady();
         });
       }
     }
+    updateDetectCanvas();
     loop();
 
     clearInterval(bgVisionTimer);
@@ -833,10 +852,11 @@ function startCam(mode, promptText) {
       )
         return;
       try {
+        if (!updateDetectCanvas()) return;
         if (isHand && handPose?.detect)
-          hands = (await handPose.detect(video.elt)) || hands;
+          hands = (await handPose.detect(detectCanvas)) || hands;
         else if (bodyPose?.detect)
-          poses = (await bodyPose.detect(video.elt)) || poses;
+          poses = (await bodyPose.detect(detectCanvas)) || poses;
         renderCamFrame();
       } catch (e) {}
     }, 180);
