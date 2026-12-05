@@ -1999,7 +1999,11 @@ const IN_SET_STATES = ["WORK", "BREAK", "RETURN", "LIVE_LOBBY"];
 function getStudyingGuests() {
   if (!Array.isArray(guests)) return [];
   return guests.filter(
-    (g) => typeof g.memberId === "number" && g.memberId !== myId && IN_SET_STATES.includes(g.activeState),
+    (g) =>
+      typeof g.memberId === "number" &&
+      g.memberId !== myId &&
+      IN_SET_STATES.includes(g.activeState) &&
+      isGuestAlive(g),
   );
 }
 
@@ -3756,12 +3760,47 @@ function handlePartnerLeft() {
   if (state === "LIVE_LOBBY" && partnerId === null) openComplete();
 }
 
+// 살아 있는지 확인(하트비트): 앱이 2초마다 번호를 올림.
+// 탭을 닫거나 폰이 잠겨도 서버 연결이 한동안 남아 '온라인'으로 보이는 경우가 있어서,
+// 이 번호가 일정 시간 안 바뀌면 나간 것으로 봄 (기기 시계가 달라도 되도록 내 시계로 '바뀐 시각'을 잼)
+const BEAT_EVERY_MS = 2000;
+const BEAT_STALE_MS = 15000;
+let lastBeatSentAt = 0;
+const beatSeen = new Map(); // memberId → { beat, at }
+
+function sendBeat() {
+  if (!my) return;
+  const now = Date.now();
+  if (now - lastBeatSentAt < BEAT_EVERY_MS) return;
+  lastBeatSentAt = now;
+  my.beat = (my.beat || 0) + 1;
+}
+
+function isGuestAlive(g) {
+  if (typeof g?.beat !== "number") return true; // 예전 버전 앱은 그대로 온라인 처리
+  const key = `${g.memberId}:${g.beat}`;
+  const seen = beatSeen.get(key);
+  if (!seen) {
+    beatSeen.set(key, Date.now());
+    return true;
+  }
+  return Date.now() - seen < BEAT_STALE_MS;
+}
+
+// 오래된 하트비트 기록 정리
+setInterval(() => {
+  const now = Date.now();
+  beatSeen.forEach((at, key) => {
+    if (now - at > BEAT_STALE_MS * 4) beatSeen.delete(key);
+  });
+}, 30000);
+
 function getOnlineIds() {
   const set = new Set();
   if (state !== "ACCOUNT_SELECT") set.add(myId);
   if (Array.isArray(guests))
     guests.forEach((g) => {
-      if (typeof g.memberId === "number") set.add(g.memberId);
+      if (typeof g.memberId === "number" && isGuestAlive(g)) set.add(g.memberId);
     });
   if (demoFriendId !== null) set.add(demoFriendId);
   return set;
@@ -3785,6 +3824,7 @@ function syncRoomState() {
     }
   });
 
+  sendBeat();
   if (my) {
     my.memberId = state === "ACCOUNT_SELECT" ? null : myId;
     my.activeState = state;
