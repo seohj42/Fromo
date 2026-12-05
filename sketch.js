@@ -269,7 +269,8 @@ function connectPartyAsync() {
     partyConnect(
       "wss://demoserver.p5party.org",
       "fromo_shared_study_room",
-      "main",
+      // 테스트용: 주소 뒤에 ?room=이름 을 붙이면 다른 방 (친구들 실제 방에 영향 없음)
+      new URLSearchParams(location.search).get("room") || "main",
       () => {
         const badge = document.getElementById("party-conn-badge");
         if (badge) {
@@ -1484,7 +1485,8 @@ function syncGateStatus() {
 
   const others = getLiveGuests();
   const demo = demoFriendId === partnerId;
-  const total = 1 + (demo ? 1 : Math.max(1, others.length));
+  // 실제로 같은 세트에 들어와 있는 사람만 셈 (온라인이지만 안 들어온 친구는 기다리지 않음)
+  const total = 1 + (demo ? 1 : others.length);
   const countEl = document.getElementById("gate-pass-count");
 
   // 1) 루틴 단계: 모두 루틴을 마치면 다 같이 두뇌체조
@@ -2002,8 +2004,9 @@ function getStudyingGuests() {
 }
 
 function withSubjectGa(name) {
+  // 받침이 있는 이름은 '효정이가', 없는 이름은 '승주가'
   const code = name.charCodeAt(name.length - 1) - 0xac00;
-  return code >= 0 && code <= 11171 && code % 28 !== 0 ? `${name}이` : `${name}가`;
+  return code >= 0 && code <= 11171 && code % 28 !== 0 ? `${name}이가` : `${name}가`;
 }
 
 function renderJoinCard() {
@@ -2019,6 +2022,7 @@ function renderJoinCard() {
     if (joinTargetId !== null) {
       joinTargetId = null;
       card.classList.remove("is-join");
+      time.classList.remove("is-text");
       label.innerText = "오늘 총 집중한 시간은";
       cta.innerText = "이어서 공부하기";
       renderHomeFocus();
@@ -2057,16 +2061,127 @@ function renderJoinCard() {
       : (target.session || 1) >= (target.totalSessions || totalSessions)
         ? LAST_WORK_SEC
         : WORK_SEC;
-  time.innerText =
-    typeof target.timeLeft === "number" && ["WORK", "BREAK"].includes(target.activeState)
-      ? fmtTime(Math.max(0, stepTotal - target.timeLeft))
+  const showClock = typeof target.timeLeft === "number" && ["WORK", "BREAK"].includes(target.activeState);
+  // 시간이 아닌 글자(대기 중 등)는 작은 글씨로 (큰 숫자 크기면 잘림)
+  time.classList.toggle("is-text", !showClock);
+  time.innerText = showClock
+    ? fmtTime(Math.max(0, stepTotal - target.timeLeft))
+    : target.activeState === "LIVE_LOBBY"
+      ? "다음 세트 대기중"
       : stepName;
   cta.innerText = ["WORK", "BREAK"].includes(target.activeState) ? `참가하기 · ${stepName}` : "참가하기";
 }
 
 function onFocusCta() {
-  if (joinTargetId !== null) joinLive(joinTargetId);
+  if (joinTargetId !== null) requestJoin(joinTargetId);
   else startStudy();
+}
+
+// ------------------------------------------
+// 라이브 전환 요청: 공부 중인 친구에게 '라이브 공부로 전환할까요?'를 묻고,
+// 친구가 수락하면 친구의 타이머 진행도 · 세션 설정 그대로 들어감
+// ------------------------------------------
+let joinReq = null; // 내가 보낸 요청 { to, id, at }
+let joinAsk = null; // 내가 받은 요청 { from, id }
+let joinAns = { to: null, id: 0, ok: false }; // 내 답
+const handledJoinIds = new Set();
+const JOIN_TIMEOUT_MS = 30000;
+
+function requestJoin(id) {
+  const g = Array.isArray(guests) ? guests.find((x) => x.memberId === id) : null;
+  if (!g || !IN_SET_STATES.includes(g.activeState)) {
+    startStudy();
+    return;
+  }
+  joinReq = { to: id, id: Date.now(), at: Date.now() };
+  const name = MEMBERS[id]?.name || "친구";
+  document.getElementById("join-wait-msg").innerText =
+    `${withSubjectGa(name)} 수락하면 라이브 공부로 같이 시작해요`;
+  document.getElementById("join-wait-modal").style.display = "flex";
+}
+
+function cancelJoinRequest() {
+  joinReq = null;
+  document.getElementById("join-wait-modal").style.display = "none";
+}
+
+// 내가 보낸 요청의 답을 확인
+function checkJoinAnswer() {
+  if (!joinReq) return;
+  const name = MEMBERS[joinReq.to]?.name || "친구";
+  const target = Array.isArray(guests) ? guests.find((g) => g.memberId === joinReq.to) : null;
+  if (!target || !IN_SET_STATES.includes(target.activeState)) {
+    cancelJoinRequest();
+    showToast(`${withSubjectGa(name)} 공부를 마쳤어요`);
+    return;
+  }
+  // 같은 방(세트)의 누구든 답할 수 있음
+  const ans = guests.find((g) => g.joinAnsTo === myId && g.joinAnsId === joinReq.id);
+  if (ans) {
+    const ok = ans.joinAnsOk === true;
+    const to = joinReq.to;
+    cancelJoinRequest();
+    if (ok) joinLive(to);
+    else showToast(`${withSubjectGa(name)} 지금은 혼자 공부할래요`);
+    return;
+  }
+  if (Date.now() - joinReq.at > JOIN_TIMEOUT_MS) {
+    cancelJoinRequest();
+    showToast(`${MEMBERS[joinReq?.to]?.name || name}에게서 답이 없어요`);
+  }
+}
+
+// 공부 중인 나에게 온 요청을 확인 → 팝업
+function checkJoinAsk() {
+  const modal = document.getElementById("join-ask-modal");
+  if (!modal) return;
+  if (joinAsk) {
+    // 상대가 요청을 취소했거나, 이미 같은 방 친구가 대신 답한 경우 닫음
+    const g = Array.isArray(guests) ? guests.find((x) => x.memberId === joinAsk.from) : null;
+    const answeredByMate = Array.isArray(guests) && guests.some((x) => x.joinAnsTo === joinAsk.from && x.joinAnsId === joinAsk.id);
+    if (!g || g.joinReqId !== joinAsk.id || answeredByMate || !IN_SET_STATES.includes(state)) {
+      handledJoinIds.add(joinAsk.id);
+      joinAsk = null;
+      modal.style.display = "none";
+    }
+    return;
+  }
+  if (!IN_SET_STATES.includes(state) || !Array.isArray(guests)) return;
+  const mates = getLiveMateIds();
+  const req = guests.find(
+    (g) =>
+      typeof g.memberId === "number" &&
+      g.joinReqId &&
+      !handledJoinIds.has(g.joinReqId) &&
+      (g.joinReqTo === myId || mates.includes(g.joinReqTo)),
+  );
+  if (!req) return;
+  // 같은 방 친구에게 온 요청은 그 친구가 답함 (나에게 온 것만 묻기)
+  if (req.joinReqTo !== myId) return;
+  joinAsk = { from: req.memberId, id: req.joinReqId };
+  const name = MEMBERS[req.memberId]?.name || "친구";
+  document.getElementById("join-ask-msg").innerText =
+    `${withSubjectGa(name)} 같이 공부하고 싶어해요.\n라이브 공부로 전환할까요?`;
+  modal.style.display = "flex";
+}
+
+function answerJoin(ok) {
+  if (!joinAsk) return;
+  const { from, id } = joinAsk;
+  handledJoinIds.add(id);
+  joinAsk = null;
+  document.getElementById("join-ask-modal").style.display = "none";
+  joinAns = { to: from, id, ok };
+  if (my) {
+    my.joinAnsTo = from;
+    my.joinAnsId = id;
+    my.joinAnsOk = ok;
+  }
+  if (ok && partnerId === null) {
+    partnerId = from;
+    partnerWasPresent = false;
+    lastMateKey = "";
+  }
 }
 
 // 친구가 진행 중인 세트 · 세션 · 단계로 바로 들어감
@@ -2089,7 +2204,7 @@ function joinLive(id) {
     openLobby();
     return;
   }
-  startSet({ keepPins: true });
+  startSet({ keepPins: true, keepPartner: true });
   setStartedAt = g.setStartedAt || setStartedAt;
   setRev = g.setRev || setRev;
   followLock = Date.now() + 1500;
@@ -2105,7 +2220,7 @@ function adoptJoiner() {
   partnerWasPresent = false;
   if (state === "WORK") renderStudyRoom();
   if (state === "BREAK") renderBreakRoom();
-  showToast(`${MEMBERS[partnerId].name}${(() => { const c = MEMBERS[partnerId].name.charCodeAt(MEMBERS[partnerId].name.length - 1) - 0xac00; return c >= 0 && c <= 11171 && c % 28 !== 0 ? "이" : "가"; })()} 참가했어요`);
+  showToast(`${withSubjectGa(MEMBERS[partnerId].name)} 참가했어요`);
 }
 
 // "MM/DD HH:mm" 형식의 마지막 접속 시각을 "2시간 전" 형태로 변환
@@ -2196,6 +2311,11 @@ function renderClocks() {
 }
 
 function clickProfile(id) {
+  const studying = getStudyingGuests().find((g) => g.memberId === id);
+  if (studying) {
+    requestJoin(id);
+    return;
+  }
   if (id !== myId && getOnlineIds().has(id)) {
     partnerId = id;
     partnerWasPresent = false;
@@ -2204,6 +2324,13 @@ function clickProfile(id) {
 }
 
 function startStudy() {
+  // 누군가 이미 공부 중이면 타이머 설정 대신 라이브 전환 요청
+  const studying = getStudyingGuests();
+  if (studying.length) {
+    const t = studying.find((g) => typeof g.livePartnerId === "number") || studying[0];
+    requestJoin(t.memberId);
+    return;
+  }
   const onlineFriend = MEMBERS.find(
     (m) => m.id !== myId && getOnlineIds().has(m.id),
   );
@@ -2494,6 +2621,11 @@ let setStartedAt = 0; // 이번 세트를 시작한 시각
 let setRev = 0; // 세트 번호 (라이브 따라가기용, 시계 대신 번호로 비교)
 
 function startSet(opts = {}) {
+  // 같이 타이머 설정 화면에 있던 친구가 아니면 혼자 공부로 시작 (온라인이기만 한 친구는 라이브로 묶지 않음)
+  if (partnerId !== null && demoFriendId !== partnerId && !opts.keepPartner) {
+    const pg = partnerGuest();
+    if (!pg || !["SETUP", ...IN_SET_STATES].includes(pg.activeState)) partnerId = null;
+  }
   // 시작하기를 누르면 지난 라이브 메모는 지움 (나중에 다른 사람들이 라이브할 때 안 보이게)
   if (!opts.keepPins) clearLivePins();
   collabSince = Date.now();
@@ -3024,9 +3156,9 @@ function getMissCount(id) {
 function renderBreakRoom() {
   const room = document.getElementById("break-room");
   if (!room) return;
-  const isLive = partnerId !== null;
-  // 라이브 중에는 같이 참여한 사람만 표시
+  // 라이브 중에는 같이 참여한 사람만 표시 (실제로 들어온 친구가 없으면 혼자 공부 화면)
   const mates = getLiveMateIds();
+  const isLive = partnerId !== null && mates.length > 0;
   const seats = isLive ? MEMBERS.filter((m) => m.id === myId || mates.includes(m.id)) : MEMBERS;
   room.dataset.seats = String(seats.length);
   room.innerHTML = seats.map((m) => {
@@ -3456,7 +3588,7 @@ function followPartnerIfAhead() {
       const t = document.getElementById("focus-session-toggle");
       if (t) t.checked = focusSession;
     }
-    startSet();
+    startSet({ keepPartner: true });
     setStartedAt = g.setStartedAt;
     setRev = g.setRev || setRev;
     jumpToPartnerStage(g);
@@ -3572,6 +3704,56 @@ function toggleDemoFriend() {
   syncRoomState();
 }
 
+// 라이브 중 친구가 나감: 셋이면 남은 둘이 계속, 둘이면 혼자 공부로 전환 (공부는 끊지 않음)
+function handlePartnerLeft() {
+  const leftId = partnerId;
+  const name = MEMBERS[leftId]?.name || "친구";
+  const others = (Array.isArray(guests) ? guests : []).filter(
+    (g) =>
+      typeof g.memberId === "number" &&
+      g.memberId !== myId &&
+      g.memberId !== leftId &&
+      IN_SET_STATES.includes(g.activeState) &&
+      (g.setRev || 0) === setRev,
+  );
+  const pauseBox = document.getElementById("pause-reason-box");
+  const pausedByPartner = pauseBox?.dataset.partnerPaused === "true";
+
+  if (others.length) {
+    partnerId = others[0].memberId;
+    partnerWasPresent = true;
+    showToast(`${withSubjectGa(name)} 나갔어요`);
+  } else {
+    partnerId = null;
+    partnerWasPresent = false;
+    showToast(`${withSubjectGa(name)} 나갔어요 · 혼자 공부로 바뀌었어요`);
+  }
+
+  // 나간 친구 때문에 멈춰 있었으면 다시 진행
+  if (state === "WORK" && isPaused) {
+    if (pausedByPartner && partnerId === null) clearPartnerPause();
+    else if (partnerId === null && resumeReady) finishResume(); // 나는 이미 재개를 눌렀음
+    else if (partnerId === null) resetResumeUI();
+  }
+
+  lastMateKey = "";
+  if (state === "WORK") renderStudyRoom();
+  if (state === "BREAK") renderBreakRoom();
+
+  if (state === "RETURN") {
+    if (partnerId === null) {
+      document.getElementById("live-gate-wait-banner").style.display = "none";
+      const count = document.getElementById("gate-pass-count");
+      if (count) count.hidden = true;
+      if (gatePhase === "ROUTINE_WAIT") startBrainGym();
+      else if (gatePassed) resumeNextSession();
+    } else syncGateStatus();
+  }
+
+  // 다음 세트 대기방에 혼자 남으면 완주 화면으로
+  if (state === "LIVE_LOBBY" && partnerId === null) openComplete();
+}
+
 function getOnlineIds() {
   const set = new Set();
   if (state !== "ACCOUNT_SELECT") set.add(myId);
@@ -3638,7 +3820,15 @@ function syncRoomState() {
     my.timeLeft = timeLeft;
     my.totalSessions = totalSessions;
     my.livePartnerId = IN_SET_STATES.includes(state) ? partnerId : null;
+    my.joinReqTo = joinReq ? joinReq.to : null;
+    my.joinReqId = joinReq ? joinReq.id : 0;
+    my.joinAnsTo = joinAns.to;
+    my.joinAnsId = joinAns.id;
+    my.joinAnsOk = joinAns.ok;
   }
+
+  checkJoinAnswer();
+  checkJoinAsk();
 
   if (
     partnerId !== null &&
@@ -3653,10 +3843,7 @@ function syncRoomState() {
             !["ACCOUNT_SELECT", "START"].includes(g.activeState),
         ));
     if (connected) partnerWasPresent = true;
-    else if (partnerWasPresent) {
-      goHome();
-      return;
-    }
+    else if (partnerWasPresent) handlePartnerLeft();
   }
 
   if (state === "START") renderJoinCard();
