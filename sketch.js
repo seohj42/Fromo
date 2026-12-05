@@ -1270,13 +1270,28 @@ function startBrainGym() {
 function showGateWait() {
   const banner = document.getElementById("live-gate-wait-banner");
   banner.style.display = "block";
-  banner.innerText = `${withObject(MEMBERS[partnerId].name)} 기다리는 중...`;
+  banner.innerText = gateWaitText();
   clearTimeout(gateWaitTimer);
   document.getElementById("btn-skip-wait").hidden = true;
   gateWaitTimer = setTimeout(() => {
     if (state === "RETURN" && (gatePassed || gatePhase === "ROUTINE_WAIT"))
       document.getElementById("btn-skip-wait").hidden = false;
   }, 30000);
+}
+
+// 아직 루틴 · 두뇌체조를 안 끝낸 같은 방 친구들 이름으로 "○○, ○○이를 기다리는 중..."
+function gateWaitText() {
+  const routine = gatePhase === "ROUTINE" || gatePhase === "ROUTINE_WAIT";
+  const pending = demoFriendId === partnerId
+    ? []
+    : getLiveGuests()
+        .filter((g) => routine
+          ? !["ROUTINE_WAIT", "BRAIN_GYM", "PASSED"].includes(g.gatePhase)
+          : !g.brainGymPassed)
+        .map((g) => MEMBERS[g.memberId]?.name)
+        .filter(Boolean);
+  const names = pending.length ? pending.join(", ") : MEMBERS[partnerId]?.name || "친구";
+  return `${withObject(names)} 기다리는 중...`;
 }
 
 function launchActivityModule(type, phase) {
@@ -1536,6 +1551,12 @@ function syncGateStatus() {
   // 실제로 같은 세트에 들어와 있는 사람만 셈 (온라인이지만 안 들어온 친구는 기다리지 않음)
   const total = 1 + (demo ? 1 : others.length);
   const countEl = document.getElementById("gate-pass-count");
+  // 기다리는 중 문구도 지금 남은 사람으로 갱신
+  const waitBanner = document.getElementById("live-gate-wait-banner");
+  if (waitBanner && waitBanner.style.display === "block") {
+    const txt = gateWaitText();
+    if (waitBanner.innerText !== txt) waitBanner.innerText = txt;
+  }
 
   // 1) 루틴 단계: 모두 루틴을 마치면 다 같이 두뇌체조
   if (gatePhase === "ROUTINE" || gatePhase === "ROUTINE_WAIT") {
@@ -2490,7 +2511,7 @@ function isCollabState() {
 
 // 화면을 누른 위치를 친구에게 알림 (마우스든 손가락이든)
 let myTap = { x: 50, y: 50, at: 0 };
-let lastPartnerTapAt = 0;
+const partnerTapSeen = new Map(); // 친구별 마지막으로 표시한 누른 위치
 
 function initCursorTrack() {
   window.addEventListener(
@@ -2602,7 +2623,8 @@ function getVisiblePin(id) {
 function renderLivePins() {
   const wrap = document.getElementById("live-pins");
   if (!wrap) return;
-  const ids = partnerId !== null ? [myId, partnerId] : [myId];
+  // 라이브 방에 있는 모두(2명이든 3명이든)의 메모
+  const ids = partnerId !== null ? [myId, ...new Set([partnerId, ...getLiveMateIds()])] : [myId];
   const html = ids
     .map((id) => {
       const pin = getVisiblePin(id);
@@ -2625,7 +2647,8 @@ function renderLivePins() {
 function clearLivePins() {
   if (!pinsStore) return;
   delete pinsStore[String(myId)];
-  if (partnerId !== null) delete pinsStore[String(partnerId)];
+  if (partnerId !== null)
+    new Set([partnerId, ...getLiveMateIds()]).forEach((id) => delete pinsStore[String(id)]);
   renderLivePins();
 }
 
@@ -2658,10 +2681,14 @@ function syncSetupCollab() {
 
   // 휴대폰에는 마우스 커서가 없으므로 커서는 보여 주지 않고, 친구가 누른 위치만 잠깐 표시
   cursorEl.style.display = "none";
-  if (guest?.activeState === state && guest.tapAt && guest.tapAt !== lastPartnerTapAt) {
-    lastPartnerTapAt = guest.tapAt;
-    showPartnerTap(guest.tapX, guest.tapY, partner);
-  }
+  // 같은 방 친구 모두의 누른 위치 표시
+  const mateIds = new Set([partnerId, ...getLiveMateIds()]);
+  (Array.isArray(guests) ? guests : []).forEach((g) => {
+    if (!mateIds.has(g.memberId) || g.activeState !== state || !g.tapAt) return;
+    if (partnerTapSeen.get(g.memberId) === g.tapAt) return;
+    partnerTapSeen.set(g.memberId, g.tapAt);
+    showPartnerTap(g.tapX, g.tapY, MEMBERS[g.memberId]);
+  });
 
   renderLivePins();
   if (state === "SETUP") syncSetupFromPartner(guest);
