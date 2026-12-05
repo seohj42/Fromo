@@ -3554,18 +3554,45 @@ function openLobby() {
 }
 
 // 대기방 동그라미: 프로필 사진(없으면 계정 색) + 이름
+// 대기방에 함께 있는 친구들 (짝 친구 + 같은 세트 친구, 2명이든 3명이든)
+function getLobbyMateIds() {
+  if (partnerId === null) return [];
+  return [...new Set([partnerId, ...getLiveMateIds()])].filter((id) => id !== myId && MEMBERS[id]);
+}
+
 function renderLobbyTokens() {
   const me = MEMBERS[myId];
-  const pt = MEMBERS[partnerId];
-  if (!me || !pt) return;
+  if (!me || partnerId === null) return;
   const myAv = document.getElementById("my-token-avatar");
   myAv.innerText = getProfile(me.id).photo ? "" : me.short;
   myAv.style.cssText = `${avatarStyle(me)} color:#faf9f6;`;
   document.getElementById("my-token-name").innerText = `${me.name} (나)`;
-  const ptAv = document.getElementById("partner-token-avatar");
-  ptAv.innerText = getProfile(pt.id).photo ? "" : pt.short;
-  ptAv.style.cssText = `${avatarStyle(pt)} color:#faf9f6;`;
-  document.getElementById("partner-token-name").innerText = pt.name;
+
+  // 친구마다 동그라미 하나씩 (사람이 바뀌면 다시 만듦)
+  const arena = document.getElementById("lobby-arena");
+  if (!arena) return;
+  const ids = getLobbyMateIds();
+  arena.querySelectorAll(".mate-token").forEach((el) => {
+    if (!ids.includes(Number(el.dataset.id))) el.remove();
+  });
+  ids.forEach((id) => {
+    const m = MEMBERS[id];
+    let el = document.getElementById(`lobby-token-${id}`);
+    if (!el) {
+      el = document.createElement("div");
+      el.id = `lobby-token-${id}`;
+      el.className = "lobby-token partner-token mate-token";
+      el.dataset.id = String(id);
+      el.style.left = "25%";
+      el.style.top = `${LOBBY_PARTNER_Y}%`;
+      el.innerHTML = `<div class="token-avatar"></div><div class="token-name"></div>`;
+      arena.appendChild(el);
+    }
+    const av = el.querySelector(".token-avatar");
+    av.innerText = getProfile(id).photo ? "" : m.short;
+    av.style.cssText = `${avatarStyle(m)} color:#faf9f6;`;
+    el.querySelector(".token-name").innerText = m.name;
+  });
 }
 
 // 나는 위쪽 줄, 친구는 아래쪽 줄에 놓여서 같은 칸에 있어도 사진 · 이름이 겹치지 않음
@@ -3720,19 +3747,32 @@ function jumpToPartnerStage(g) {
 }
 
 function syncLobby() {
-  const partner = MEMBERS[partnerId];
-  if (!partner) return;
-  const guest = Array.isArray(guests)
-    ? guests.find((g) => g.memberId === partnerId)
-    : null;
-  let pChoice = "STOP";
-  if (guest?.inLiveLobby) pChoice = guest.lobbyChoice || "STOP";
-  else if (demoFriendId === partnerId) pChoice = Date.now() - lobbyOpenedAt > 3000 ? "CONTINUE" : "STOP";
-  const px = pChoice === "CONTINUE" ? 75 : 25;
-  const py = LOBBY_PARTNER_Y;
+  if (!MEMBERS[partnerId]) return;
+  const ids = getLobbyMateIds();
+  // 함께하는 사람이 바뀌었으면 동그라미를 다시 맞춤
+  const shown = [...document.querySelectorAll("#lobby-arena .mate-token")].map((el) => Number(el.dataset.id));
+  if (shown.length !== ids.length || ids.some((id) => !shown.includes(id))) renderLobbyTokens();
 
-  // 친구가 10초 동안 움직이지 않으면 '나가기' 활성화
-  const sig = `${pChoice}|${guest?.lobbyX ?? ""}|${guest?.inLiveLobby ? 1 : 0}`;
+  // 친구마다 '멈추기/계속' 선택 → 동그라미 위치 (여럿이면 옆으로 조금씩 비켜서 안 겹치게)
+  const choices = ids.map((id, i) => {
+    const guest = Array.isArray(guests) ? guests.find((g) => g.memberId === id) : null;
+    let c = "STOP";
+    if (guest?.inLiveLobby) c = guest.lobbyChoice || "STOP";
+    else if (demoFriendId === id) c = Date.now() - lobbyOpenedAt > 3000 ? "CONTINUE" : "STOP";
+    const offset = (i - (ids.length - 1) / 2) * 22;
+    const el = document.getElementById(`lobby-token-${id}`);
+    if (el) {
+      el.style.left = `${(c === "CONTINUE" ? 75 : 25) + offset}%`;
+      el.style.top = `${LOBBY_PARTNER_Y}%`;
+    }
+    return { c, guest };
+  });
+  const allContinue = choices.length > 0 && choices.every((x) => x.c === "CONTINUE");
+
+  // 친구들이 10초 동안 움직이지 않으면 '나가기' 활성화
+  const sig = choices
+    .map(({ c, guest }) => `${c}|${guest?.lobbyX ?? ""}|${guest?.inLiveLobby ? 1 : 0}`)
+    .join("/");
   if (sig !== lobbyPartnerSig) {
     lobbyPartnerSig = sig;
     lobbyPartnerMovedAt = Date.now();
@@ -3744,14 +3784,8 @@ function syncLobby() {
     exitBtn.innerText = wait > 0 ? `나가기 (${wait})` : "나가기";
   }
 
-  const pToken = document.getElementById("partner-lobby-token");
-  if (pToken) {
-    pToken.style.left = `${px}%`;
-    pToken.style.top = `${py}%`;
-  }
-
-  // 둘 다 '계속'이면 다 같이 타이머 설정으로 (거기서 누가 시작하면 모두 따라감)
-  if (lobbyChoice === "CONTINUE" && pChoice === "CONTINUE" && !lobbyLock) {
+  // 모두 '계속'이면 다 같이 타이머 설정으로 (거기서 누가 시작하면 모두 따라감)
+  if (lobbyChoice === "CONTINUE" && allContinue && !lobbyLock) {
     lobbyLock = true;
     setTimeout(() => {
       if (state === "LIVE_LOBBY") openSetup();
