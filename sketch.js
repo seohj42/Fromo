@@ -2029,9 +2029,18 @@ function renderJoinCard() {
   card.classList.add("is-join");
   const names = studying.map((g) => MEMBERS[g.memberId]?.name).filter(Boolean);
   const isLive = studying.some((g) => typeof g.livePartnerId === "number") || studying.length > 1;
+  // 지금 공부 중인지 쉬는 중인지 함께 보여 줌
+  const doing =
+    target.activeState === "BREAK"
+      ? "쉬는 중이에요"
+      : target.activeState === "WORK"
+        ? "공부 중이에요"
+        : target.activeState === "RETURN"
+          ? "관문 진행 중이에요"
+          : "다음 세트 대기 중이에요";
   label.innerText = isLive
-    ? `지금 ${names.join(" · ")} 라이브 중이에요`
-    : `지금 ${withSubjectGa(names[0])} 집중 중이에요`;
+    ? `지금 ${names.join(" · ")} 라이브로 ${doing}`
+    : `지금 ${withSubjectGa(names[0])} ${doing}`;
   const stepName =
     target.activeState === "WORK"
       ? `${target.session || 1}세션 집중`
@@ -2040,9 +2049,17 @@ function renderJoinCard() {
         : target.activeState === "RETURN"
           ? "관문 진행 중"
           : "다음 세트 대기 중";
+  // 홈 카드는 평소(오늘 총 집중 시간)처럼 늘어나는 시간으로 보여 줌:
+  // 남은 시간 대신, 친구가 지금 단계에서 공부(휴식)한 시간
+  const stepTotal =
+    target.activeState === "BREAK"
+      ? BREAK_SEC
+      : (target.session || 1) >= (target.totalSessions || totalSessions)
+        ? LAST_WORK_SEC
+        : WORK_SEC;
   time.innerText =
     typeof target.timeLeft === "number" && ["WORK", "BREAK"].includes(target.activeState)
-      ? fmtTime(target.timeLeft)
+      ? fmtTime(Math.max(0, stepTotal - target.timeLeft))
       : stepName;
   cta.innerText = ["WORK", "BREAK"].includes(target.activeState) ? `참가하기 · ${stepName}` : "참가하기";
 }
