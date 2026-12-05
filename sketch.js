@@ -3217,6 +3217,7 @@ function renderBreakRoom() {
   room.dataset.seats = String(seats.length);
   room.innerHTML = seats.map((m) => {
     const isMe = m.id === myId;
+    // 혼자 공부 중에는 친구는 쉐도우(보라색) 캐릭터로
     const summary = getCheckSummary(m.id);
     const misses = summary?.misses || 0;
     // 실패가 있으면 횟수, 검문을 받고 모두 통과했으면 '모두 통과', 검문 기록이 없으면 '기록 없음'
@@ -3232,7 +3233,7 @@ function renderBreakRoom() {
     return `
       <div class="break-col">
         <div class="break-seat ${isMe ? "is-me" : "is-friend"} ${cheerTargetId === m.id ? "is-selected" : ""}">
-          <img class="break-char" src="${m.char}" alt="${m.name} 캐릭터" draggable="false" />
+          <img class="break-char" src="${!isLive && !isMe ? m.ghostChar : m.char}" alt="${m.name} 캐릭터" draggable="false" />
           <span class="break-status ${statusCls}">${status}</span>
           ${bubble}
         </div>
