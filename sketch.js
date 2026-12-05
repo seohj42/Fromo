@@ -198,7 +198,6 @@ let shared = null;
 // (메인 데이터는 접속한 사람들이 1초마다 고쳐 써서, 한 번만 쓰는 값이 덮여 사라짐)
 let profilesStore = null; // { "id": { nickname, photo } }
 let cheersStore = null; // { "받는사람 id": { "세션": [ ... ] } }
-let pinsStore = null; // { "보낸사람 id": 최신 메모 1개 }
 let my = null;
 let guests = [];
 
@@ -305,7 +304,6 @@ function connectPartyAsync() {
 
     profilesStore = partyLoadShared("fromo_profiles", undefined, () => refreshProfiles(true));
     cheersStore = partyLoadShared("fromo_cheers");
-    pinsStore = partyLoadShared("fromo_pins");
 
     my = partyLoadMyShared({
       memberId: null,
@@ -2417,13 +2415,7 @@ function startStudy() {
 function openSetup() {
   state = "SETUP";
   // 새 타이머를 설정할 때는 최근 댓글도 지움 (이전 세트·쉬는 시간 댓글이 남지 않게)
-  if (pinsStore) {
-    delete pinsStore[String(myId)];
-    getLiveMateIds().forEach((id) => {
-      const p = pinsStore[String(id)];
-      if (p && p.screen !== "SETUP") delete pinsStore[String(id)];
-    });
-  }
+  if (my) my.livePin = null;
   // 타이머 설정 화면에서는 최근(10분 안) 메모만
   collabSince = Date.now() - 10 * 60 * 1000;
   document.getElementById("figma-comment-input-box").style.display = "none";
@@ -2607,14 +2599,25 @@ function submitPin() {
     yPct: pinPos.y,
   };
   pin.session = currentSession;
-  if (pinsStore) pinsStore[String(myId)] = pin;
+  pin.setRev = setRev;
+  // 메모는 각자 자기 칸(my)에 저장 → 여럿이 동시에 남겨도 서로 덮어쓰지 않음
+  if (my) my.livePin = pin;
   renderLivePins();
 }
 
+const SETUP_PIN_MS = 3 * 60 * 1000; // 타이머 설정 화면 메모는 3분 뒤 사라짐
 // 나 · 친구의 최신 메모 1개씩 (이 화면 · 이 세션에 남긴 것만, 30분 지나면 숨김)
 function getVisiblePin(id) {
-  const pin = pinsStore?.[String(id)];
+  const g = id === myId ? my : Array.isArray(guests) ? guests.find((x) => x.memberId === id) : null;
+  const pin = g?.livePin;
   if (!pin || (pin.screen || "SETUP") !== state) return null;
+  // 타이머 설정: 이번 설정 차례(남긴 사람의 세트 번호가 그대로)에 남긴, 3분 안 메모만
+  // 쉬는 시간 · 대기방: 같은 세트의 메모만
+  if (state === "SETUP") {
+    if (Date.now() - (pin.id || 0) > SETUP_PIN_MS) return null;
+    if ((pin.setRev || 0) !== (g.setRev ?? setRev)) return null;
+  }
+  if (state !== "SETUP" && (pin.setRev || 0) !== setRev) return null;
   if (state === "BREAK" && pin.session !== currentSession) return null;
   if (Math.abs(Date.now() - (pin.id || 0)) > 30 * 60 * 1000) return null;
   return pin;
@@ -2645,10 +2648,7 @@ function renderLivePins() {
 }
 
 function clearLivePins() {
-  if (!pinsStore) return;
-  delete pinsStore[String(myId)];
-  if (partnerId !== null)
-    new Set([partnerId, ...getLiveMateIds()]).forEach((id) => delete pinsStore[String(id)]);
+  if (my) my.livePin = null;
   renderLivePins();
 }
 
