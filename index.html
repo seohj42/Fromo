@@ -25,7 +25,7 @@
       href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css"
     />
     <!-- ?v= 번호: 고칠 때마다 올려서 휴대폰이 예전 파일을 쓰지 않게 함 -->
-    <link rel="stylesheet" href="style.css?v=20261205-3" />
+    <link rel="stylesheet" href="style.css?v=20261205-4" />
     <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.0/p5.min.js"></script>
     <script src="https://unpkg.com/ml5@1/dist/ml5.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/p5.party@latest/dist/p5.party.js"></script>
@@ -791,8 +791,8 @@
 
     <!-- 라이브 전환: 공부 중인 사람에게 묻는 팝업 -->
     <div id="join-ask-modal" class="modal-backdrop" style="display: none">
-      <div class="modal-card">
-        <div class="modal-tag">라이브 공부</div>
+      <div class="modal-card join-modal">
+        <div class="modal-tag">라이브 공부 신청</div>
         <p class="modal-msg-body" id="join-ask-msg"></p>
         <div class="pause-actions">
           <button type="button" class="pause-btn pause-btn-cancel" onclick="answerJoin(false)">혼자 할래요</button>
@@ -803,7 +803,7 @@
 
     <!-- 라이브 전환: 요청한 사람이 기다리는 팝업 -->
     <div id="join-wait-modal" class="modal-backdrop" style="display: none">
-      <div class="modal-card">
+      <div class="modal-card join-modal">
         <div class="modal-tag">기다리는중...</div>
         <p class="modal-msg-body" id="join-wait-msg"></p>
         <button type="button" class="btn-sub" style="width: 100%; padding: 14px" onclick="cancelJoinRequest()">취소</button>
@@ -826,6 +826,6 @@
       </div>
     </div>
 
-    <script src="sketch.js?v=20261205-3"></script>
+    <script src="sketch.js?v=20261205-4"></script>
   </body>
 </html>

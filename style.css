@@ -2822,6 +2822,17 @@ body:has(#screen-setup.active) .brand-logo {
   color: var(--text-main);
 }
 
+/* 라이브 공부 신청 · 수락 대기 팝업: 설명은 #323231 regular, 위 보라색 제목은 더 크고 한 단계 굵게 */
+.join-modal .modal-msg-body {
+  color: #323231;
+  font-weight: 400;
+}
+
+.join-modal .modal-tag {
+  font-size: 20px;
+  font-weight: 500;
+}
+
 /* ==========================================
    웹 레이아웃 (900px 이상)
    ========================================== */

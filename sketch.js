@@ -2095,8 +2095,10 @@ function requestJoin(id) {
   }
   joinReq = { to: id, id: Date.now(), at: Date.now() };
   const name = MEMBERS[id]?.name || "친구";
-  document.getElementById("join-wait-msg").innerText =
-    `${withSubjectGa(name)} 수락하면 라이브 공부로 같이 시작해요`;
+  // 받침 있는 이름은 '씅이의', 없는 이름은 '승주의'
+  const code = name.charCodeAt(name.length - 1) - 0xac00;
+  const whose = code >= 0 && code <= 11171 && code % 28 !== 0 ? `${name}이의` : `${name}의`;
+  document.getElementById("join-wait-msg").innerText = `${whose} 수락을 기다리고 있어요...`;
   document.getElementById("join-wait-modal").style.display = "flex";
 }
 
@@ -3726,7 +3728,7 @@ function handlePartnerLeft() {
   } else {
     partnerId = null;
     partnerWasPresent = false;
-    showToast(`${withSubjectGa(name)} 나갔어요 · 혼자 공부로 바뀌었어요`);
+    showToast("친구가 나가서 혼자 공부하기로 전환됐어요");
   }
 
   // 나간 친구 때문에 멈춰 있었으면 다시 진행
