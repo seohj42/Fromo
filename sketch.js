@@ -2746,6 +2746,7 @@ function startWork() {
 
   // 불시검문 3번: 세션을 세 구간으로 나눠 구간마다 무작위 시점 (매번 달라짐, 처음·끝 1분 제외)
   checkPoints = randomCheckPoints(activeWorkSec);
+  lastCheckEndLeft = Infinity;
 
   document.getElementById("work-timer").innerText = fmtTime(timeLeft);
   updateWorkBadges();
@@ -2865,7 +2866,8 @@ function tickTimers() {
       checksDone < 3 &&
       timeLeft > 0 &&
       timeLeft <= checkPoints[checksDone] &&
-      camMode === "OFF"
+      camMode === "OFF" &&
+      checkGapOk()
     ) {
       startCheck(false);
     }
@@ -3129,6 +3131,12 @@ function startCheck(fromPartner = false) {
 }
 
 let checkMissRecorded = false; // 이번 검문에서 이미 실패로 기록했는지
+// 검문이 끝나고 다음 검문까지 최소 간격 (타이머 기준 초) — 끝나자마자 카메라가 다시 켜지지 않게
+const CHECK_GAP_SEC = 3 * 60;
+let lastCheckEndLeft = Infinity; // 마지막 검문이 끝났을 때의 남은 시간
+function checkGapOk() {
+  return timeLeft <= lastCheckEndLeft - Math.min(CHECK_GAP_SEC, activeWorkSec * 0.1);
+}
 
 function recordCheckResult(passed) {
   checksDone++;
@@ -3156,6 +3164,7 @@ function finishCheck() {
   // 불시검문 중이 아닐 때 늦게 도착한 호출은 무시 (관문 카메라를 끄거나 실패로 세지 않게)
   if (camMode !== "RANDOM_CHECK") return;
   stopCam();
+  lastCheckEndLeft = timeLeft;
   // 10초 안에 안 돌아와서 이미 실패로 기록했다면 다시 세지 않음
   if (!checkMissRecorded) recordCheckResult(true);
 }
@@ -4061,7 +4070,7 @@ function syncRoomState() {
       shared.liveCheckTrigger !== lastTriggerId
     ) {
       lastTriggerId = shared.liveCheckTrigger;
-      if (camMode === "OFF" && !isPaused && checksDone < 3) startCheck(true);
+      if (camMode === "OFF" && !isPaused && checksDone < 3 && checkGapOk()) startCheck(true);
     }
   }
 
