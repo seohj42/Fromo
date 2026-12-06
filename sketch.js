@@ -458,9 +458,24 @@ function refreshCalendarColors(force = true) {
 
 // 내 색상으로 고를 수 있는 18가지 (6 x 3)
 const CAL_PALETTE = [
-  "#FF4D4D", "#FF7A45", "#FFA62B", "#F5C518", "#B5D334", "#5DDA27",
-  "#00A826", "#1FB89A", "#22B8CF", "#3A8DFF", "#4E57FF", "#3238B6",
-  "#6C4CF5", "#9B5DE5", "#C86DD7", "#FF6FA8", "#A0785A", "#6B6B6B",
+  "#FF4D4D",
+  "#FF7A45",
+  "#FFA62B",
+  "#F5C518",
+  "#B5D334",
+  "#5DDA27",
+  "#00A826",
+  "#1FB89A",
+  "#22B8CF",
+  "#3A8DFF",
+  "#4E57FF",
+  "#3238B6",
+  "#6C4CF5",
+  "#9B5DE5",
+  "#C86DD7",
+  "#FF6FA8",
+  "#A0785A",
+  "#6B6B6B",
 ];
 let calPaletteOpen = false;
 
@@ -568,7 +583,11 @@ function guestScore(g) {
 }
 function betterGuest(a, b) {
   // 신호 번호는 '지금 시각(초)'을 따라 올라가므로, 번호가 확실히 더 큰 쪽이 더 최근에 살아 있는 접속
-  if (typeof a.beat === "number" && typeof b.beat === "number" && Math.abs(a.beat - b.beat) > 6)
+  if (
+    typeof a.beat === "number" &&
+    typeof b.beat === "number" &&
+    Math.abs(a.beat - b.beat) > 6
+  )
     return b.beat > a.beat ? b : a;
   const d = guestScore(b) - guestScore(a);
   if (d !== 0) return d > 0 ? b : a;
@@ -597,7 +616,11 @@ function guestOf(id) {
 let setupGroupIds = new Set();
 function getSetupGroupIds() {
   const list = roomGuests().filter(
-    (g) => typeof g.memberId === "number" && g.memberId !== myId && g.activeState === "SETUP" && isGuestAlive(g),
+    (g) =>
+      typeof g.memberId === "number" &&
+      g.memberId !== myId &&
+      g.activeState === "SETUP" &&
+      isGuestAlive(g),
   );
   const group = new Set([myId]);
   const partners = new Map([[myId, partnerId]]);
@@ -608,7 +631,8 @@ function getSetupGroupIds() {
     list.forEach((g) => {
       if (group.has(g.memberId)) return;
       const linked =
-        group.has(g.livePartnerId) || [...group].some((id) => partners.get(id) === g.memberId);
+        group.has(g.livePartnerId) ||
+        [...group].some((id) => partners.get(id) === g.memberId);
       if (linked) {
         group.add(g.memberId);
         grew = true;
@@ -630,12 +654,18 @@ function bumpSetupRev() {
 function syncSetupFromPartner(g) {
   if (!g || typeof g.setupRev !== "number") return;
   // 친구 번호가 더 크면 친구 설정을 따름 (같은 번호로 동시에 바꾼 경우는 계정 번호가 작은 쪽 기준)
-  const newer = g.setupRev > setupRev || (g.setupRev === setupRev && g.memberId < myId &&
-    (g.setupSessions !== totalSessions || g.setupFocus !== focusSession));
+  const newer =
+    g.setupRev > setupRev ||
+    (g.setupRev === setupRev &&
+      g.memberId < myId &&
+      (g.setupSessions !== totalSessions || g.setupFocus !== focusSession));
   if (!newer) return;
   setupRev = g.setupRev;
   let changed = false;
-  if (typeof g.setupSessions === "number" && g.setupSessions !== totalSessions) {
+  if (
+    typeof g.setupSessions === "number" &&
+    g.setupSessions !== totalSessions
+  ) {
     totalSessions = g.setupSessions;
     changed = true;
   }
@@ -677,19 +707,25 @@ function backupProfiles() {
       const p = profilesStore[String(m.id)];
       if (p) out[m.id] = { nickname: p.nickname || "", photo: p.photo || "" };
     });
-    if (Object.keys(out).length) localStorage.setItem(PROFILE_BACKUP_KEY, JSON.stringify(out));
+    if (Object.keys(out).length)
+      localStorage.setItem(PROFILE_BACKUP_KEY, JSON.stringify(out));
   } catch (e) {}
 }
 function restoreProfilesFromBackup() {
   if (!profilesStore || !profilesLoaded) return;
   let b = {};
-  try { b = JSON.parse(localStorage.getItem(PROFILE_BACKUP_KEY)) || {}; } catch (e) {}
+  try {
+    b = JSON.parse(localStorage.getItem(PROFILE_BACKUP_KEY)) || {};
+  } catch (e) {}
   let changed = false;
   MEMBERS.forEach((m) => {
     const k = String(m.id);
     const saved = b[k];
     if (profilesStore[k] || !saved || (!saved.nickname && !saved.photo)) return;
-    profilesStore[k] = { nickname: saved.nickname || "", photo: saved.photo || "" };
+    profilesStore[k] = {
+      nickname: saved.nickname || "",
+      photo: saved.photo || "",
+    };
     changed = true;
   });
   if (changed) refreshProfiles(true);
@@ -712,7 +748,13 @@ function avatarStyle(m) {
 
 let lastProfilesKey = "";
 function refreshProfiles(force = true) {
-  const key = JSON.stringify(MEMBERS.map((m) => [getProfile(m.id).nickname || "", (getProfile(m.id).photo || "").length])) + myId;
+  const key =
+    JSON.stringify(
+      MEMBERS.map((m) => [
+        getProfile(m.id).nickname || "",
+        (getProfile(m.id).photo || "").length,
+      ]),
+    ) + myId;
   if (!force && key === lastProfilesKey) return;
   lastProfilesKey = key;
   MEMBERS.forEach((m) => {
@@ -807,7 +849,19 @@ function onProfilePhotoPicked(input) {
       const cnv = document.createElement("canvas");
       cnv.width = S;
       cnv.height = S;
-      cnv.getContext("2d").drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, S, S);
+      cnv
+        .getContext("2d")
+        .drawImage(
+          img,
+          (img.width - side) / 2,
+          (img.height - side) / 2,
+          side,
+          side,
+          0,
+          0,
+          S,
+          S,
+        );
       const data = cnv.toDataURL("image/jpeg", 0.82);
       const p = ensureMyProfile();
       if (p) p.photo = data;
@@ -937,7 +991,11 @@ function startCam(mode, promptText) {
     }
     const cap = createCapture(
       {
-        video: { facingMode: "user", width: { ideal: 320 }, height: { ideal: 240 } },
+        video: {
+          facingMode: "user",
+          width: { ideal: 320 },
+          height: { ideal: 240 },
+        },
         audio: false,
       },
       (stream) => {
@@ -1080,7 +1138,8 @@ function checkBodyPose(pose) {
     const eyeL = pose.keypoints.find((k) => k.name === "left_eye");
     const eyeR = pose.keypoints.find((k) => k.name === "right_eye");
     const seen =
-      nose?.confidence > 0.5 && (eyeL?.confidence > 0.5 || eyeR?.confidence > 0.5);
+      nose?.confidence > 0.5 &&
+      (eyeL?.confidence > 0.5 || eyeR?.confidence > 0.5);
     facePresentFrames = seen ? facePresentFrames + 1 : 0;
     if (facePresentFrames < 4) return;
   }
@@ -1121,9 +1180,12 @@ function checkBodyPose(pose) {
     const eyeL = pose.keypoints.find((k) => k.name === "left_eye");
     const eyeR = pose.keypoints.find((k) => k.name === "right_eye");
     const eyeW = eyeL && eyeR ? Math.abs(eyeL.x - eyeR.x) : 0;
-    const faceFront = eyeW > 4 && Math.abs(nose.x - (eyeL.x + eyeR.x) / 2) < eyeW * 0.35;
+    const faceFront =
+      eyeW > 4 && Math.abs(nose.x - (eyeL.x + eyeR.x) / 2) < eyeW * 0.35;
     const uprightOk = shouldersOk
-      ? Math.abs(tilt) < 0.18 && (roll === null || Math.abs(roll) < 10) && lift >= 0.42
+      ? Math.abs(tilt) < 0.18 &&
+        (roll === null || Math.abs(roll) < 10) &&
+        lift >= 0.42
       : faceFront && Math.abs(roll) < 8;
 
     const leanLeft = tilt < -0.24 || roll > 14;
@@ -1145,7 +1207,10 @@ function checkBodyPose(pose) {
       infoEl.innerText = "2단계: 고개를 오른쪽 어깨 쪽으로 기울이기";
     } else if (stretchState.postureAt) {
       // 바른 자세가 한 번 인식되면 5초 뒤 통과
-      const left = Math.max(0, 5 - Math.floor((Date.now() - stretchState.postureAt) / 1000));
+      const left = Math.max(
+        0,
+        5 - Math.floor((Date.now() - stretchState.postureAt) / 1000),
+      );
       infoEl.innerText = `3단계: 바른 자세 확인! ${left}초 후 통과`;
       if (Date.now() - stretchState.postureAt >= 5000 && !stretchState.passed) {
         stretchState.passed = true;
@@ -1190,7 +1255,12 @@ function fitShapePoint(pt, box) {
 // ------------------------------------------
 const FINGER_ROUNDS = 5;
 const FINGER_HOLD_FRAMES = 6;
-let fingerCountState = { round: 0, target: [1, 1], holdFrames: 0, startedAt: 0 };
+let fingerCountState = {
+  round: 0,
+  target: [1, 1],
+  holdFrames: 0,
+  startedAt: 0,
+};
 
 function countExtendedFingers(hand) {
   const k = hand.keypoints;
@@ -1198,7 +1268,8 @@ function countExtendedFingers(hand) {
   const scale = Math.max(25, dist(wrist.x, wrist.y, k[9].x, k[9].y));
   // 손가락 끝이 손목에서 둘째 마디보다 충분히 멀면 편 것으로 봄 (손 방향과 상관없이)
   const far = (tip, pip) =>
-    dist(wrist.x, wrist.y, k[tip].x, k[tip].y) > dist(wrist.x, wrist.y, k[pip].x, k[pip].y) + scale * 0.18;
+    dist(wrist.x, wrist.y, k[tip].x, k[tip].y) >
+    dist(wrist.x, wrist.y, k[pip].x, k[pip].y) + scale * 0.18;
   let n = 0;
   if (far(8, 6)) n++;
   if (far(12, 10)) n++;
@@ -1213,7 +1284,10 @@ function nextFingerTarget() {
   let t;
   do {
     t = [1 + Math.floor(Math.random() * 5), 1 + Math.floor(Math.random() * 5)];
-  } while (t[0] === fingerCountState.target[0] && t[1] === fingerCountState.target[1]);
+  } while (
+    t[0] === fingerCountState.target[0] &&
+    t[1] === fingerCountState.target[1]
+  );
   fingerCountState.target = t;
   fingerCountState.holdFrames = 0;
   renderFingerTarget();
@@ -1222,17 +1296,22 @@ function nextFingerTarget() {
 function renderFingerTarget() {
   const [l, r] = fingerCountState.target;
   const el = document.getElementById("finger-count-target");
-  if (el) el.innerHTML = `<span>왼손 <b>${l}</b></span><span>오른손 <b>${r}</b></span>`;
+  if (el)
+    el.innerHTML = `<span>왼손 <b>${l}</b></span><span>오른손 <b>${r}</b></span>`;
   const prog = document.getElementById("finger-count-progress");
-  if (prog) prog.innerText = `${fingerCountState.round} / ${FINGER_ROUNDS} 성공`;
+  if (prog)
+    prog.innerText = `${fingerCountState.round} / ${FINGER_ROUNDS} 성공`;
   const prompt = document.getElementById("cam-prompt");
-  if (prompt && camMode === "FINGER_COUNT") prompt.innerText = `왼손 ${l} · 오른손 ${r}`;
+  if (prompt && camMode === "FINGER_COUNT")
+    prompt.innerText = `왼손 ${l} · 오른손 ${r}`;
 }
 
 function checkFingerCount(detected) {
   if (gatePassed || fingerCountState.done || detected.length < 2) return;
   // 화면(좌우 반전) 기준 왼쪽 손 = 내 왼손
-  const sorted = [...detected].sort((a, b) => (width - a.keypoints[0].x) - (width - b.keypoints[0].x));
+  const sorted = [...detected].sort(
+    (a, b) => width - a.keypoints[0].x - (width - b.keypoints[0].x),
+  );
   const l = countExtendedFingers(sorted[0]);
   const r = countExtendedFingers(sorted[sorted.length - 1]);
   const [tl, tr] = fingerCountState.target;
@@ -1241,7 +1320,9 @@ function checkFingerCount(detected) {
     if (fingerCountState.holdFrames >= FINGER_HOLD_FRAMES) {
       fingerCountState.round++;
       if (fingerCountState.round >= FINGER_ROUNDS) {
-        const sec = ((Date.now() - fingerCountState.startedAt) / 1000).toFixed(1);
+        const sec = ((Date.now() - fingerCountState.startedAt) / 1000).toFixed(
+          1,
+        );
         const prog = document.getElementById("finger-count-progress");
         if (prog) prog.innerText = `통과! ${sec}초 걸렸어요`;
         fingerCountState.done = true;
@@ -1264,12 +1345,20 @@ let camDragPos = null; // { x, y } 왼쪽 위 기준(px)
 
 function applyCamPos(box) {
   if (!camDragPos) {
-    ["left", "top", "right", "bottom", "transform"].forEach((p) => box.style.removeProperty(p));
+    ["left", "top", "right", "bottom", "transform"].forEach((p) =>
+      box.style.removeProperty(p),
+    );
     return;
   }
   const r = box.getBoundingClientRect();
-  const x = Math.min(Math.max(8, camDragPos.x), window.innerWidth - r.width - 8);
-  const y = Math.min(Math.max(8, camDragPos.y), window.innerHeight - r.height - 8);
+  const x = Math.min(
+    Math.max(8, camDragPos.x),
+    window.innerWidth - r.width - 8,
+  );
+  const y = Math.min(
+    Math.max(8, camDragPos.y),
+    window.innerHeight - r.height - 8,
+  );
   box.style.setProperty("left", `${x}px`, "important");
   box.style.setProperty("top", `${y}px`, "important");
   box.style.setProperty("right", "auto", "important");
@@ -1290,7 +1379,10 @@ function initCamDrag() {
   });
   box.addEventListener("pointermove", (e) => {
     if (!start) return;
-    camDragPos = { x: start.x + e.clientX - start.px, y: start.y + e.clientY - start.py };
+    camDragPos = {
+      x: start.x + e.clientX - start.px,
+      y: start.y + e.clientY - start.py,
+    };
     applyCamPos(box);
   });
   const end = () => {
@@ -1347,7 +1439,9 @@ function completeRoutine() {
   // 라이브: 모두 루틴을 마칠 때까지 기다렸다가 다 같이 두뇌체조로
   if (partnerId !== null && demoFriendId !== partnerId) {
     gatePhase = "ROUTINE_WAIT";
-    document.querySelectorAll(".gate-module").forEach((el) => (el.style.display = "none"));
+    document
+      .querySelectorAll(".gate-module")
+      .forEach((el) => (el.style.display = "none"));
     document.getElementById("gate-heading").innerText = "루틴 완료";
     showGateWait();
     syncGateStatus();
@@ -1381,15 +1475,20 @@ function showGateWait() {
 // 아직 루틴 · 두뇌체조를 안 끝낸 같은 방 친구들 이름으로 "○○, ○○이를 기다리는 중..."
 function gateWaitText() {
   const routine = gatePhase === "ROUTINE" || gatePhase === "ROUTINE_WAIT";
-  const pending = demoFriendId === partnerId
-    ? []
-    : getLiveGuests()
-        .filter((g) => routine
-          ? !["ROUTINE_WAIT", "BRAIN_GYM", "PASSED"].includes(g.gatePhase)
-          : !g.brainGymPassed)
-        .map((g) => MEMBERS[g.memberId]?.name)
-        .filter(Boolean);
-  const names = pending.length ? pending.join(", ") : MEMBERS[partnerId]?.name || "친구";
+  const pending =
+    demoFriendId === partnerId
+      ? []
+      : getLiveGuests()
+          .filter((g) =>
+            routine
+              ? !["ROUTINE_WAIT", "BRAIN_GYM", "PASSED"].includes(g.gatePhase)
+              : !g.brainGymPassed,
+          )
+          .map((g) => MEMBERS[g.memberId]?.name)
+          .filter(Boolean);
+  const names = pending.length
+    ? pending.join(", ")
+    : MEMBERS[partnerId]?.name || "친구";
   return `${withObject(names)} 기다리는 중...`;
 }
 
@@ -1414,7 +1513,13 @@ function launchActivityModule(type, phase) {
   if (mode === "STRETCH") {
     heading.innerText = "목 스트레칭 & 자세 점검";
     document.getElementById("module-stretch").style.display = "flex";
-    stretchState = { leftDone: false, rightDone: false, holdFrames: 0, postureAt: 0, passed: false };
+    stretchState = {
+      leftDone: false,
+      rightDone: false,
+      holdFrames: 0,
+      postureAt: 0,
+      passed: false,
+    };
     ["left", "right", "posture"].forEach((k) =>
       document.getElementById(`stretch-step-${k}`).classList.remove("done"),
     );
@@ -1439,7 +1544,12 @@ function launchActivityModule(type, phase) {
   } else if (mode === "FINGER_COUNT") {
     heading.innerText = "두뇌체조";
     document.getElementById("module-finger-count").style.display = "flex";
-    fingerCountState = { round: 0, target: [0, 0], holdFrames: 0, startedAt: Date.now() };
+    fingerCountState = {
+      round: 0,
+      target: [0, 0],
+      holdFrames: 0,
+      startedAt: Date.now(),
+    };
     startCam("FINGER_COUNT", "");
     nextFingerTarget();
   }
@@ -1450,7 +1560,9 @@ function launchActivityModule(type, phase) {
 const DEMO_UI_KEY = "fromo_demo_ui_v1";
 function setDemoUi(on) {
   document.documentElement.classList.toggle("demo-off", !on);
-  try { localStorage.setItem(DEMO_UI_KEY, on ? "1" : "0"); } catch (e) {}
+  try {
+    localStorage.setItem(DEMO_UI_KEY, on ? "1" : "0");
+  } catch (e) {}
   // 숨길 때 켜져 있던 라이브 시뮬레이션은 끔
   if (!on && demoFriendId !== null) toggleDemoFriend();
 }
@@ -1461,34 +1573,71 @@ function toggleDemoUi() {
 }
 function initDemoUiToggle() {
   let on = false;
-  try { on = localStorage.getItem(DEMO_UI_KEY) === "1"; } catch (e) {}
+  try {
+    on = localStorage.getItem(DEMO_UI_KEY) === "1";
+  } catch (e) {}
   document.documentElement.classList.toggle("demo-off", !on);
   const logo = document.querySelector(".home-logo-svg");
-  let taps = 0, lastTap = 0;
+  let taps = 0,
+    lastTap = 0;
   logo?.addEventListener("click", () => {
     const now = Date.now();
     taps = now - lastTap < 600 ? taps + 1 : 1;
     lastTap = now;
-    if (taps >= 5) { taps = 0; toggleDemoUi(); }
+    if (taps >= 5) {
+      taps = 0;
+      toggleDemoUi();
+    }
   });
   // 공부 중 상단 로고는 누르면 홈으로 가므로: 1초 꾹 누르기로 전환 (그 뒤 클릭은 무시)
   document.querySelectorAll(".brand-logo, .home-logo-svg").forEach((el) => {
-    let timer = null, fired = false;
-    const cancel = () => { clearTimeout(timer); timer = null; };
+    let timer = null,
+      fired = false;
+    const cancel = () => {
+      clearTimeout(timer);
+      timer = null;
+    };
     el.addEventListener("pointerdown", () => {
-      fired = false; cancel();
-      timer = setTimeout(() => { fired = true; timer = null; toggleDemoUi(); }, 1000);
+      fired = false;
+      cancel();
+      timer = setTimeout(() => {
+        fired = true;
+        timer = null;
+        toggleDemoUi();
+      }, 1000);
     });
-    ["pointerup", "pointerleave", "pointercancel"].forEach((ev) => el.addEventListener(ev, cancel));
+    ["pointerup", "pointerleave", "pointercancel"].forEach((ev) =>
+      el.addEventListener(ev, cancel),
+    );
     el.addEventListener("contextmenu", (e) => e.preventDefault());
-    el.addEventListener("click", (e) => {
-      if (fired) { fired = false; taps = 0; e.preventDefault(); e.stopImmediatePropagation(); }
-    }, true);
+    el.addEventListener(
+      "click",
+      (e) => {
+        if (fired) {
+          fired = false;
+          taps = 0;
+          e.preventDefault();
+          e.stopImmediatePropagation();
+        }
+      },
+      true,
+    );
   });
   window.addEventListener("keydown", (e) => {
     const t = e.target;
-    if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
-    if (e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && e.code === "KeyD") toggleDemoUi();
+    if (
+      t &&
+      (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)
+    )
+      return;
+    if (
+      e.shiftKey &&
+      !e.ctrlKey &&
+      !e.metaKey &&
+      !e.altKey &&
+      e.code === "KeyD"
+    )
+      toggleDemoUi();
   });
 }
 
@@ -1611,7 +1760,9 @@ function passGate() {
   } else {
     // 내가 먼저 끝나면 카메라를 끄고 친구를 기다림
     stopCam();
-    document.querySelectorAll(".gate-module").forEach((el) => (el.style.display = "none"));
+    document
+      .querySelectorAll(".gate-module")
+      .forEach((el) => (el.style.display = "none"));
     showGateWait();
     syncGateStatus();
   }
@@ -1634,7 +1785,8 @@ function getLiveGuests() {
   // 세트 번호가 어긋나도 짝으로 이어진 사람은 같은 방 (A가 B를 짝으로 보면 B도 A를 같은 방으로 봄)
   // → 셋인데 누구는 셋, 누구는 둘로 보이는 '방 쪼개짐'을 막음. 어긋난 세트 번호는 앞선 쪽으로 따라가며 맞춰짐
   // (단, 이전 세트의 대기방에 남아 있는 사람은 새 세트에 끌어들이지 않음)
-  const linkable = (g) => (g.activeState === "LIVE_LOBBY") === (state === "LIVE_LOBBY");
+  const linkable = (g) =>
+    (g.activeState === "LIVE_LOBBY") === (state === "LIVE_LOBBY");
   let grew = true;
   while (grew) {
     grew = false;
@@ -1659,7 +1811,12 @@ function getLiveMateIds() {
   const ids = new Set(getLiveGuests().map((g) => g.memberId));
   // 짝 친구는 실제로 같은 화면 흐름(설정 · 집중 · 휴식 · 관문 · 대기방)에 들어와 있을 때만 함께하는 사람으로 봄
   const pg = guestOf(partnerId);
-  if (demoFriendId === partnerId || (pg && ["SETUP", ...IN_SET_STATES].includes(pg.activeState) && isGuestAlive(pg)))
+  if (
+    demoFriendId === partnerId ||
+    (pg &&
+      ["SETUP", ...IN_SET_STATES].includes(pg.activeState) &&
+      isGuestAlive(pg))
+  )
     ids.add(partnerId);
   ids.delete(myId);
   return [...ids];
@@ -1686,8 +1843,12 @@ function syncGateStatus() {
     const done =
       (gatePhase === "ROUTINE_WAIT" ? 1 : 0) +
       (demo
-        ? gatePhase === "ROUTINE_WAIT" ? 1 : 0
-        : others.filter((g) => ["ROUTINE_WAIT", "BRAIN_GYM", "PASSED"].includes(g.gatePhase)).length);
+        ? gatePhase === "ROUTINE_WAIT"
+          ? 1
+          : 0
+        : others.filter((g) =>
+            ["ROUTINE_WAIT", "BRAIN_GYM", "PASSED"].includes(g.gatePhase),
+          ).length);
     if (countEl) {
       countEl.hidden = false;
       countEl.innerText = `루틴 ${Math.min(done, total)}/${total}`;
@@ -1700,7 +1861,11 @@ function syncGateStatus() {
   // 2) 두뇌체조 단계: 모두 통과하면 다음 세션
   const passed =
     (gatePassed ? 1 : 0) +
-    (demo ? (gatePassed ? 1 : 0) : others.filter((g) => g.brainGymPassed).length);
+    (demo
+      ? gatePassed
+        ? 1
+        : 0
+      : others.filter((g) => g.brainGymPassed).length);
   if (countEl) {
     countEl.hidden = false;
     countEl.innerText = `두뇌체조 ${Math.min(passed, total)}/${total}`;
@@ -1746,7 +1911,8 @@ function selectAccount(id) {
 
   const me = MEMBERS[id];
   document.getElementById("current-user-label").innerText = me.name;
-  document.getElementById("current-user-swatch").style.cssText = avatarStyle(me);
+  document.getElementById("current-user-swatch").style.cssText =
+    avatarStyle(me);
   renderHomeFocus();
 
   const vocabBtn = document.getElementById("btn-open-vocab");
@@ -1820,14 +1986,19 @@ const VOCAB_BACKUP_KEY = "fromo_vocab_backup_v1";
 let vocabRestored = false;
 
 function vocabKey(word) {
-  return String(word || "").trim().toLowerCase();
+  return String(word || "")
+    .trim()
+    .toLowerCase();
 }
 
 function readVocabBackup() {
   try {
     const d = JSON.parse(localStorage.getItem(VOCAB_BACKUP_KEY));
     if (d && Array.isArray(d.list)) {
-      return { list: d.list, deleted: Array.isArray(d.deleted) ? d.deleted : [] };
+      return {
+        list: d.list,
+        deleted: Array.isArray(d.deleted) ? d.deleted : [],
+      };
     }
   } catch (e) {}
   return { list: [], deleted: [] };
@@ -1837,7 +2008,7 @@ function writeVocabBackup(list, deleted) {
   try {
     localStorage.setItem(
       VOCAB_BACKUP_KEY,
-      JSON.stringify({ list, deleted, savedAt: Date.now() })
+      JSON.stringify({ list, deleted, savedAt: Date.now() }),
     );
   } catch (e) {}
 }
@@ -1869,8 +2040,10 @@ function backupVocab() {
 
 function restoreVocabFromBackup() {
   if (!shared) return;
-  if (!Array.isArray(shared.vocab)) shared.vocab = structuredClone(DEFAULT_VOCAB);
-  if (!Array.isArray(shared.vocabDeleted)) shared.vocabDeleted = asList(shared.vocabDeleted).slice();
+  if (!Array.isArray(shared.vocab))
+    shared.vocab = structuredClone(DEFAULT_VOCAB);
+  if (!Array.isArray(shared.vocabDeleted))
+    shared.vocabDeleted = asList(shared.vocabDeleted).slice();
 
   const b = readVocabBackup();
   const deleted = new Set([...b.deleted, ...shared.vocabDeleted].map(vocabKey));
@@ -1880,7 +2053,11 @@ function restoreVocabFromBackup() {
   b.list.forEach((v) => {
     const k = vocabKey(v?.word);
     if (!k || !v.meaning || have.has(k) || deleted.has(k)) return;
-    shared.vocab.push({ word: v.word, meaning: v.meaning, wrongCount: v.wrongCount || 0 });
+    shared.vocab.push({
+      word: v.word,
+      meaning: v.meaning,
+      wrongCount: v.wrongCount || 0,
+    });
     have.add(k);
     added = true;
   });
@@ -1943,8 +2120,12 @@ function addVocab() {
   }
   // 이 기기에도 바로 저장 (서버에 아직 연결 전이어도 다음 접속 때 채워짐)
   const b = readVocabBackup();
-  if (!b.list.some((v) => vocabKey(v.word) === k)) b.list.push({ word, meaning, wrongCount: 0 });
-  writeVocabBackup(b.list, b.deleted.filter((w) => vocabKey(w) !== k));
+  if (!b.list.some((v) => vocabKey(v.word) === k))
+    b.list.push({ word, meaning, wrongCount: 0 });
+  writeVocabBackup(
+    b.list,
+    b.deleted.filter((w) => vocabKey(w) !== k),
+  );
   backupVocab();
   wEl.value = "";
   mEl.value = "";
@@ -1961,7 +2142,7 @@ function removeVocab(idx) {
       const b = readVocabBackup();
       writeVocabBackup(
         b.list.filter((v) => vocabKey(v.word) !== k),
-        [...new Set([...b.deleted, k])]
+        [...new Set([...b.deleted, k])],
       );
     }
     backupVocab();
@@ -2086,7 +2267,9 @@ function calMonthIndex(y, m) {
 
 function calOldestMonthIndex() {
   const now = new Date();
-  return calMonthIndex(now.getFullYear(), now.getMonth()) - (CAL_KEEP_MONTHS - 1);
+  return (
+    calMonthIndex(now.getFullYear(), now.getMonth()) - (CAL_KEEP_MONTHS - 1)
+  );
 }
 
 // 공부 기록(캘린더)도 이 기기에 백업 → p5.party 데모 서버가 초기화돼도 다시 채움
@@ -2094,10 +2277,13 @@ function calOldestMonthIndex() {
 const CAL_BACKUP_KEY = "fromo_cal_backup_v1";
 function syncCalendarBackup() {
   if (!vocabRestored || !shared) return; // 서버 데이터를 다 받은 뒤에만
-  if (!shared.calendar || typeof shared.calendar !== "object") shared.calendar = {};
+  if (!shared.calendar || typeof shared.calendar !== "object")
+    shared.calendar = {};
   const cal = shared.calendar;
   let b = {};
-  try { b = JSON.parse(localStorage.getItem(CAL_BACKUP_KEY)) || {}; } catch (e) {}
+  try {
+    b = JSON.parse(localStorage.getItem(CAL_BACKUP_KEY)) || {};
+  } catch (e) {}
   const oldest = calOldestMonthIndex();
   const keep = (key) => {
     const m = /^(\d{4})-(\d{2})-\d{2}$/.exec(key);
@@ -2114,9 +2300,12 @@ function syncCalendarBackup() {
   });
   // 서버 기록 전체를 백업 (최근 3개월 날짜 기록만)
   Object.entries(cal).forEach(([key, rec]) => {
-    if (keep(key) && Array.isArray(rec)) out[key] = MEMBERS.map((_, i) => rec[i] || 0);
+    if (keep(key) && Array.isArray(rec))
+      out[key] = MEMBERS.map((_, i) => rec[i] || 0);
   });
-  try { localStorage.setItem(CAL_BACKUP_KEY, JSON.stringify(out)); } catch (e) {}
+  try {
+    localStorage.setItem(CAL_BACKUP_KEY, JSON.stringify(out));
+  } catch (e) {}
 }
 setInterval(syncCalendarBackup, 5000);
 
@@ -2256,7 +2445,11 @@ function getStudyingGuests() {
 function getSetupGuests() {
   if (!Array.isArray(guests)) return [];
   return roomGuests().filter(
-    (g) => typeof g.memberId === "number" && g.memberId !== myId && g.activeState === "SETUP" && isGuestAlive(g),
+    (g) =>
+      typeof g.memberId === "number" &&
+      g.memberId !== myId &&
+      g.activeState === "SETUP" &&
+      isGuestAlive(g),
   );
 }
 
@@ -2283,7 +2476,9 @@ function joinSetup(id) {
 function withSubjectGa(name) {
   // 받침이 있는 이름은 '효정이가', 없는 이름은 '승주가'
   const code = name.charCodeAt(name.length - 1) - 0xac00;
-  return code >= 0 && code <= 11171 && code % 28 !== 0 ? `${name}이가` : `${name}가`;
+  return code >= 0 && code <= 11171 && code % 28 !== 0
+    ? `${name}이가`
+    : `${name}가`;
 }
 
 function renderJoinCard() {
@@ -2291,21 +2486,30 @@ function renderJoinCard() {
   if (!card) return;
   const studying = getStudyingGuests();
   // 라이브 중인 사람이 있으면 그 사람을, 아니면 혼자 공부 중인 사람을 따라 들어감
-  const target = studying.find((g) => typeof g.livePartnerId === "number") || studying[0];
+  const target =
+    studying.find((g) => typeof g.livePartnerId === "number") || studying[0];
   const label = document.getElementById("home-focus-label");
   const time = document.getElementById("home-focus-time");
   const cta = document.getElementById("home-focus-cta-text");
   // 공부 중인 사람은 없고 타이머 설정 중인 친구가 있으면: 초록 카드로 '타이머 설정 중'
   const setupGuests = target ? [] : getSetupGuests();
   if (setupGuests.length) {
-    const st = setupGuests.find((g) => typeof g.livePartnerId === "number" && setupGuests.some((x) => x.memberId === g.livePartnerId)) || setupGuests[0];
+    const st =
+      setupGuests.find(
+        (g) =>
+          typeof g.livePartnerId === "number" &&
+          setupGuests.some((x) => x.memberId === g.livePartnerId),
+      ) || setupGuests[0];
     joinTargetId = st.memberId;
     joinTargetSetup = true;
     card.classList.add("is-join");
-    const names = setupGuests.map((g) => MEMBERS[g.memberId]?.name).filter(Boolean);
-    label.innerText = names.length > 1
-      ? `지금 ${names.join(" · ")} 같이 타이머 설정 중이에요`
-      : `지금 ${withSubjectGa(names[0])} 타이머 설정 중이에요`;
+    const names = setupGuests
+      .map((g) => MEMBERS[g.memberId]?.name)
+      .filter(Boolean);
+    label.innerText =
+      names.length > 1
+        ? `지금 ${names.join(" · ")} 같이 타이머 설정 중이에요`
+        : `지금 ${withSubjectGa(names[0])} 타이머 설정 중이에요`;
     time.classList.add("is-text");
     time.innerText = "타이머 설정 중";
     cta.innerText = "참가하기";
@@ -2326,7 +2530,9 @@ function renderJoinCard() {
   joinTargetId = target.memberId;
   card.classList.add("is-join");
   const names = studying.map((g) => MEMBERS[g.memberId]?.name).filter(Boolean);
-  const isLive = studying.some((g) => typeof g.livePartnerId === "number") || studying.length > 1;
+  const isLive =
+    studying.some((g) => typeof g.livePartnerId === "number") ||
+    studying.length > 1;
   // 지금 공부 중인지 쉬는 중인지 함께 보여 줌
   const doing =
     target.activeState === "BREAK"
@@ -2355,7 +2561,9 @@ function renderJoinCard() {
       : (target.session || 1) >= (target.totalSessions || totalSessions)
         ? LAST_WORK_SEC
         : WORK_SEC;
-  const showClock = typeof target.timeLeft === "number" && ["WORK", "BREAK"].includes(target.activeState);
+  const showClock =
+    typeof target.timeLeft === "number" &&
+    ["WORK", "BREAK"].includes(target.activeState);
   // 시간이 아닌 글자(대기 중 등)는 작은 글씨로 (큰 숫자 크기면 잘림)
   time.classList.toggle("is-text", !showClock);
   time.innerText = showClock
@@ -2363,7 +2571,9 @@ function renderJoinCard() {
     : target.activeState === "LIVE_LOBBY"
       ? "다음 세트 대기중"
       : stepName;
-  cta.innerText = ["WORK", "BREAK"].includes(target.activeState) ? `참가하기 · ${stepName}` : "참가하기";
+  cta.innerText = ["WORK", "BREAK"].includes(target.activeState)
+    ? `참가하기 · ${stepName}`
+    : "참가하기";
 }
 
 function onFocusCta() {
@@ -2392,8 +2602,10 @@ function requestJoin(id) {
   const name = MEMBERS[id]?.name || "친구";
   // 받침 있는 이름은 '씅이의', 없는 이름은 '승주의'
   const code = name.charCodeAt(name.length - 1) - 0xac00;
-  const whose = code >= 0 && code <= 11171 && code % 28 !== 0 ? `${name}이의` : `${name}의`;
-  document.getElementById("join-wait-msg").innerText = `${whose} 수락을 기다리고 있어요...`;
+  const whose =
+    code >= 0 && code <= 11171 && code % 28 !== 0 ? `${name}이의` : `${name}의`;
+  document.getElementById("join-wait-msg").innerText =
+    `${whose} 수락을 기다리고 있어요...`;
   document.getElementById("join-wait-modal").style.display = "flex";
 }
 
@@ -2413,13 +2625,18 @@ function checkJoinAnswer() {
     return;
   }
   // 같은 방(세트)의 누구든 답할 수 있음
-  const ans = guests.find((g) => g.joinAnsTo === myId && g.joinAnsId === joinReq.id);
+  const ans = guests.find(
+    (g) => g.joinAnsTo === myId && g.joinAnsId === joinReq.id,
+  );
   if (ans) {
     const ok = ans.joinAnsOk === true;
     const to = joinReq.to;
     cancelJoinRequest();
     if (ok) joinLive(to);
-    else showToast(`${withSubjectGa(name)} 라이브 신청을 거절했어요. 조금 이따가 다시 해봐요.`);
+    else
+      showToast(
+        `${withSubjectGa(name)} 라이브 신청을 거절했어요. 조금 이따가 다시 해봐요.`,
+      );
     return;
   }
   if (Date.now() - joinReq.at > JOIN_TIMEOUT_MS) {
@@ -2435,8 +2652,14 @@ function checkJoinAsk() {
   if (joinAsk) {
     // 상대가 요청을 취소했거나, 이미 같은 방 친구가 대신 답한 경우 닫음
     // 같은 사람의 접속이 둘 이상이어도(예전 연결이 남은 경우) 요청을 보낸 접속이 있으면 유지
-    const stillAsking = guests.some((x) => x.memberId === joinAsk.from && x.joinReqId === joinAsk.id);
-    const answeredByMate = Array.isArray(guests) && guests.some((x) => x.joinAnsTo === joinAsk.from && x.joinAnsId === joinAsk.id);
+    const stillAsking = guests.some(
+      (x) => x.memberId === joinAsk.from && x.joinReqId === joinAsk.id,
+    );
+    const answeredByMate =
+      Array.isArray(guests) &&
+      guests.some(
+        (x) => x.joinAnsTo === joinAsk.from && x.joinAnsId === joinAsk.id,
+      );
     if (!stillAsking || answeredByMate || !IN_SET_STATES.includes(state)) {
       handledJoinIds.add(joinAsk.id);
       joinAsk = null;
@@ -2522,7 +2745,8 @@ function adoptSetupJoiner() {
 }
 
 function adoptJoiner() {
-  if (partnerId !== null || !["WORK", "BREAK", "RETURN"].includes(state)) return;
+  if (partnerId !== null || !["WORK", "BREAK", "RETURN"].includes(state))
+    return;
   const joiner = getStudyingGuests().find((g) => g.livePartnerId === myId);
   if (!joiner) return;
   partnerId = joiner.memberId;
@@ -2640,7 +2864,8 @@ function startStudy() {
   // 누군가 이미 공부 중이면 타이머 설정 대신 라이브 전환 요청
   const studying = getStudyingGuests();
   if (studying.length) {
-    const t = studying.find((g) => typeof g.livePartnerId === "number") || studying[0];
+    const t =
+      studying.find((g) => typeof g.livePartnerId === "number") || studying[0];
     requestJoin(t.memberId);
     return;
   }
@@ -2860,13 +3085,17 @@ function getVisiblePin(id) {
   if (!pin || (pin.screen || "SETUP") !== state) return null;
   // 타이머 설정: 이번 설정 차례(남긴 사람의 세트 번호가 그대로)에 남긴, 3분 안 메모만
   // 쉬는 시간 · 대기방: 같은 세트의 메모만
+  // 메모 시각은 보낸 사람 폰의 시계로 찍힘 → 폰마다 시계가 몇 분씩 다를 수 있으므로
+  // 보낸 사람의 '지금'(그 폰 시계를 따라 올라가는 신호 번호)과 비교해서 나이를 잼
+  const senderNow = id !== myId && typeof g?.beat === "number" && g.beat > 1e9 ? g.beat * 1000 : Date.now();
+  const age = senderNow - (pin.id || 0);
   if (state === "SETUP") {
-    if (Date.now() - (pin.id || 0) > SETUP_PIN_MS) return null;
+    if (age > SETUP_PIN_MS) return null;
     if ((pin.setRev || 0) !== (g.setRev ?? setRev)) return null;
   }
   if (state !== "SETUP" && (pin.setRev || 0) !== setRev) return null;
   if (state === "BREAK" && pin.session !== currentSession) return null;
-  if (Math.abs(Date.now() - (pin.id || 0)) > 30 * 60 * 1000) return null;
+  if (Math.abs(age) > 30 * 60 * 1000) return null;
   return pin;
 }
 
@@ -2875,13 +3104,15 @@ function renderLivePins() {
   if (!wrap) return;
   // 라이브 방에 있는 모두(2명이든 3명이든)의 메모
   const mateIds = state === "SETUP" ? getSetupGroupIds() : getLiveMateIds();
-  const ids = partnerId !== null ? [myId, ...new Set([partnerId, ...mateIds])] : [myId];
+  const ids =
+    partnerId !== null ? [myId, ...new Set([partnerId, ...mateIds])] : [myId];
   const html = ids
     .map((id) => {
       const pin = getVisiblePin(id);
       if (!pin) return "";
       const sender = MEMBERS[id];
-      const src = pin.img || (pin.strokes?.length ? strokesToImage(pin.strokes) : "");
+      const src =
+        pin.img || (pin.strokes?.length ? strokesToImage(pin.strokes) : "");
       return `<div class="figma-comment-pin live-pin" style="left:${pin.xPct}%;top:${pin.yPct}%;">
         <span class="figma-pin-author" style="background:${sender.color}">${escapeHtml(sender.name)}</span>
         ${pin.text ? `<span class="figma-pin-text">${escapeHtml(pin.text)}</span>` : ""}
@@ -2909,7 +3140,8 @@ function renderPin(pin) {
   document.getElementById("figma-pin-text").innerText = pin.text || "";
   const pinImg = document.getElementById("figma-pin-drawing");
   if (pinImg) {
-    const src = pin.img || (pin.strokes?.length ? strokesToImage(pin.strokes) : "");
+    const src =
+      pin.img || (pin.strokes?.length ? strokesToImage(pin.strokes) : "");
     pinImg.hidden = !src;
     if (src) pinImg.src = src;
   }
@@ -2928,7 +3160,10 @@ function syncSetupCollab() {
   // 휴대폰에는 마우스 커서가 없으므로 커서는 보여 주지 않고, 친구가 누른 위치만 잠깐 표시
   cursorEl.style.display = "none";
   // 같은 방 친구 모두의 누른 위치 표시
-  const mateIds = new Set([partnerId, ...(state === "SETUP" ? getSetupGroupIds() : getLiveMateIds())]);
+  const mateIds = new Set([
+    partnerId,
+    ...(state === "SETUP" ? getSetupGroupIds() : getLiveMateIds()),
+  ]);
   roomGuests().forEach((g) => {
     if (!mateIds.has(g.memberId) || g.activeState !== state || !g.tapAt) return;
     if (partnerTapSeen.get(g.memberId) === g.tapAt) return;
@@ -2962,7 +3197,8 @@ function startSet(opts = {}) {
   // 같이 타이머 설정 화면에 있던 친구가 아니면 혼자 공부로 시작 (온라인이기만 한 친구는 라이브로 묶지 않음)
   if (partnerId !== null && demoFriendId !== partnerId && !opts.keepPartner) {
     const pg = partnerGuest();
-    if (!pg || !["SETUP", ...IN_SET_STATES].includes(pg.activeState)) partnerId = null;
+    if (!pg || !["SETUP", ...IN_SET_STATES].includes(pg.activeState))
+      partnerId = null;
   }
   // 시작하기를 누르면 지난 라이브 메모는 지움 (나중에 다른 사람들이 라이브할 때 안 보이게)
   if (!opts.keepPins) clearLivePins();
@@ -3021,7 +3257,8 @@ function ghostAgeMin(id) {
   if (!m) return Infinity;
   const now = new Date();
   let t = new Date(now.getFullYear(), +m[1] - 1, +m[2], +m[3], +m[4]);
-  if (t > now) t = new Date(now.getFullYear() - 1, +m[1] - 1, +m[2], +m[3], +m[4]);
+  if (t > now)
+    t = new Date(now.getFullYear() - 1, +m[1] - 1, +m[2], +m[3], +m[4]);
   return (now - t) / 60000;
 }
 
@@ -3066,8 +3303,14 @@ function renderStudyRoom() {
         ? "linear-gradient(180deg, #C4B5FD 0%, #8B5CF6 100%)"
         : m.color;
       // 이름은 표시하지 않고, 고스트는 몇 시간 전 기록인지, 온라인 대기자는 '온라인'
-      const label = isGhost ? fmtAgo(ghostAgeMin(m.id)) : isAway ? "온라인" : "";
-      const bubble = isAway ? `${withSubject(m.name)} 아직 안 들어왔어요` : `${withSubject(m.name)} 공부하는 중...`;
+      const label = isGhost
+        ? fmtAgo(ghostAgeMin(m.id))
+        : isAway
+          ? "온라인"
+          : "";
+      const bubble = isAway
+        ? `${withSubject(m.name)} 아직 안 들어왔어요`
+        : `${withSubject(m.name)} 공부하는 중...`;
 
       return `
       <div class="room-seat-card ${isGhost ? "is-ghost" : isAway ? "is-away" : "is-live"}" id="seat-card-${m.id}" style="--char-accent:${m.color};">
@@ -3131,7 +3374,8 @@ function tickTimers() {
 
     if (timeLeft <= 0) {
       // 세션이 끝날 때까지 얼굴이 확인되지 않은 검문은 '집중 실패'로 기록
-      if (camMode === "RANDOM_CHECK" && !faceDetected && !checkMissRecorded) recordCheckResult(false);
+      if (camMode === "RANDOM_CHECK" && !faceDetected && !checkMissRecorded)
+        recordCheckResult(false);
       saveShadowEvents();
       if (currentSession >= totalSessions) {
         if (getYellowCards() >= 2) enterGate(true);
@@ -3210,7 +3454,8 @@ function showPauseRequester(member, reason) {
   const av = document.getElementById("pause-avatar");
   if (av) av.style.cssText = avatarStyle(member);
   document.getElementById("pause-requester").innerText = member.name;
-  document.getElementById("pause-reason-text").innerText = reason || "사유 없음";
+  document.getElementById("pause-reason-text").innerText =
+    reason || "사유 없음";
 }
 
 // 일시정지: 먼저 사유를 적고 '일시정지'를 누르면 멈춤 (사유는 라이브 친구에게도 보임)
@@ -3239,7 +3484,8 @@ function cancelPause() {
 
 function confirmPause() {
   if (isPaused) return;
-  pauseReason = document.getElementById("pause-reason-input").value.trim() || "사유 없음";
+  pauseReason =
+    document.getElementById("pause-reason-input").value.trim() || "사유 없음";
   isPaused = true;
   pauseSec = 0;
   lastWallTime = Date.now();
@@ -3275,7 +3521,10 @@ function syncPartnerPause(name, pauseId, reason, memberId) {
   box.style.display = "flex";
   showPauseStep("paused");
   document.getElementById("paused-elapsed-sec").innerText = "0";
-  showPauseRequester(MEMBERS[memberId ?? partnerId] || { name, color: "#969594", id: -1 }, reason);
+  showPauseRequester(
+    MEMBERS[memberId ?? partnerId] || { name, color: "#969594", id: -1 },
+    reason,
+  );
 
   addPauseLine(
     memberId ?? partnerId,
@@ -3319,10 +3568,14 @@ function checkLiveResume() {
   };
   const total = 1 + mates.length;
   const readyMates = mates.filter(isReady).length;
-  const count = (resumeReady ? 1 : 0) + (resumeReady ? readyMates : mates.filter((id) => {
-    const g = guestOf(id);
-    return id !== demoFriendId && g?.resumeReadyId === activePauseId;
-  }).length);
+  const count =
+    (resumeReady ? 1 : 0) +
+    (resumeReady
+      ? readyMates
+      : mates.filter((id) => {
+          const g = guestOf(id);
+          return id !== demoFriendId && g?.resumeReadyId === activePauseId;
+        }).length);
   updateResumeButton(Math.min(total, count), total);
   if (resumeReady && readyMates === mates.length) finishResume();
 }
@@ -3335,7 +3588,8 @@ function updateResumeButton(count, total) {
     btn.innerText = `기다리는 중이에요... ${count}/${total}`;
   } else {
     btn.disabled = false;
-    btn.innerText = total > 1 ? `집중 재개하기 ${count}/${total}` : "집중 재개하기";
+    btn.innerText =
+      total > 1 ? `집중 재개하기 ${count}/${total}` : "집중 재개하기";
   }
 }
 
@@ -3381,7 +3635,8 @@ function startCheck(fromPartner = false) {
       if (camMode === "RANDOM_CHECK" && !faceDetected) {
         recordCheckResult(false);
         const prompt = document.getElementById("cam-prompt");
-        if (prompt) prompt.innerText = "자리를 비웠어요 · 돌아오면 검문이 끝나요";
+        if (prompt)
+          prompt.innerText = "자리를 비웠어요 · 돌아오면 검문이 끝나요";
       }
     }, 10000);
   });
@@ -3392,7 +3647,9 @@ let checkMissRecorded = false; // 이번 검문에서 이미 실패로 기록했
 const CHECK_GAP_SEC = 3 * 60;
 let lastCheckEndLeft = Infinity; // 마지막 검문이 끝났을 때의 남은 시간
 function checkGapOk() {
-  return timeLeft <= lastCheckEndLeft - Math.min(CHECK_GAP_SEC, activeWorkSec * 0.1);
+  return (
+    timeLeft <= lastCheckEndLeft - Math.min(CHECK_GAP_SEC, activeWorkSec * 0.1)
+  );
 }
 
 function recordCheckResult(passed) {
@@ -3400,12 +3657,20 @@ function recordCheckResult(passed) {
   if (my) my.lastCheckPassed = passed;
   const pct = ((activeWorkSec - timeLeft) / activeWorkSec) * 100;
   if (passed) {
-    sessionEvents.push({ pct: Math.round(pct), type: "PASS", label: "불시 검문 통과" });
+    sessionEvents.push({
+      pct: Math.round(pct),
+      type: "PASS",
+      label: "불시 검문 통과",
+    });
     addTrackDot(myId, pct, "#10B981", "불시 검문 통과");
   } else {
     checkMissRecorded = true;
     missCount++;
-    sessionEvents.push({ pct: Math.round(pct), type: "MISS", label: "불시 검문 이탈" });
+    sessionEvents.push({
+      pct: Math.round(pct),
+      type: "MISS",
+      label: "불시 검문 이탈",
+    });
     addTrackDot(myId, pct, "#FF4D4D", "불시 검문 이탈");
   }
   updateWorkBadges();
@@ -3487,13 +3752,20 @@ function takeCheersForMe(sessionNo) {
 // → { checked: 검문 횟수, misses: 실패 횟수 }  기록이 없으면 null
 function getCheckSummary(id) {
   if (id === myId) {
-    const events = sessionEvents.filter((ev) => ev.type === "PASS" || ev.type === "MISS");
+    const events = sessionEvents.filter(
+      (ev) => ev.type === "PASS" || ev.type === "MISS",
+    );
     return { checked: events.length, misses: missCount };
   }
   const rec = getShadows()[id]?.bySession?.[String(currentSession)];
   if (!rec) return null;
-  const events = (rec.events || []).filter((ev) => ev.type === "PASS" || ev.type === "MISS");
-  return { checked: events.length, misses: events.filter((ev) => ev.type === "MISS").length };
+  const events = (rec.events || []).filter(
+    (ev) => ev.type === "PASS" || ev.type === "MISS",
+  );
+  return {
+    checked: events.length,
+    misses: events.filter((ev) => ev.type === "MISS").length,
+  };
 }
 
 function getMissCount(id) {
@@ -3506,24 +3778,33 @@ function renderBreakRoom() {
   // 라이브 중에는 같이 참여한 사람만 표시 (실제로 들어온 친구가 없으면 혼자 공부 화면)
   const mates = getLiveMateIds();
   const isLive = partnerId !== null && mates.length > 0;
-  const seats = isLive ? MEMBERS.filter((m) => m.id === myId || mates.includes(m.id)) : MEMBERS;
+  const seats = isLive
+    ? MEMBERS.filter((m) => m.id === myId || mates.includes(m.id))
+    : MEMBERS;
   room.dataset.seats = String(seats.length);
-  room.innerHTML = seats.map((m) => {
-    const isMe = m.id === myId;
-    // 혼자 공부 중에는 친구는 쉐도우(보라색) 캐릭터로
-    const summary = getCheckSummary(m.id);
-    const misses = summary?.misses || 0;
-    // 실패가 있으면 횟수, 검문을 받고 모두 통과했으면 '모두 통과', 검문 기록이 없으면 '기록 없음'
-    const status = misses > 0 ? `집중 ${misses}회 실패!` : summary?.checked ? "모두 통과" : "기록 없음";
-    const statusCls = misses > 0 ? "is-miss" : summary?.checked ? "" : "is-none";
-    const bubble = "";
-    const sent = cheersSentThisBreak.has(m.id);
-    const cta = isLive
-      ? ""
-      : isMe
-      ? `<span class="break-cta-space" aria-hidden="true"></span>`
-      : `<button type="button" class="break-cta" ${sent ? "disabled" : ""} onclick="openCheerComposer(${m.id})" aria-label="${m.name}에게 응원 메시지 쓰기">${sent ? "보냈어요" : "응원 보내기"}</button>`;
-    return `
+  room.innerHTML = seats
+    .map((m) => {
+      const isMe = m.id === myId;
+      // 혼자 공부 중에는 친구는 쉐도우(보라색) 캐릭터로
+      const summary = getCheckSummary(m.id);
+      const misses = summary?.misses || 0;
+      // 실패가 있으면 횟수, 검문을 받고 모두 통과했으면 '모두 통과', 검문 기록이 없으면 '기록 없음'
+      const status =
+        misses > 0
+          ? `집중 ${misses}회 실패!`
+          : summary?.checked
+            ? "모두 통과"
+            : "기록 없음";
+      const statusCls =
+        misses > 0 ? "is-miss" : summary?.checked ? "" : "is-none";
+      const bubble = "";
+      const sent = cheersSentThisBreak.has(m.id);
+      const cta = isLive
+        ? ""
+        : isMe
+          ? `<span class="break-cta-space" aria-hidden="true"></span>`
+          : `<button type="button" class="break-cta" ${sent ? "disabled" : ""} onclick="openCheerComposer(${m.id})" aria-label="${m.name}에게 응원 메시지 쓰기">${sent ? "보냈어요" : "응원 보내기"}</button>`;
+      return `
       <div class="break-col">
         <div class="break-seat ${isMe ? "is-me" : "is-friend"} ${cheerTargetId === m.id ? "is-selected" : ""}">
           <img class="break-char" src="${!isLive && !isMe ? m.ghostChar : m.char}" alt="${m.name} 캐릭터" draggable="false" />
@@ -3532,7 +3813,8 @@ function renderBreakRoom() {
         </div>
         ${cta}
       </div>`;
-  }).join("");
+    })
+    .join("");
 
   const hint = document.getElementById("break-room-hint");
   if (hint) hint.hidden = isLive || cheerTargetId !== null;
@@ -3553,11 +3835,14 @@ function showNextCheer() {
   }
   const from = MEMBERS[c.from];
   document.getElementById("cheer-view-char").src = from?.char || "";
-  document.getElementById("cheer-view-title").innerText = `${from?.name || "친구"}의 응원 메시지`;
+  document.getElementById("cheer-view-title").innerText =
+    `${from?.name || "친구"}의 응원 메시지`;
   const at = new Date(c.at || Date.now());
   const when = `${at.getMonth() + 1}월 ${at.getDate()}일 ${at.getHours()}시 ${at.getMinutes()}분에 남긴 메시지예요`;
   document.getElementById("cheer-view-count").innerText =
-    breakInbox.length > 1 ? `${when} · ${cheerViewIdx + 1}/${breakInbox.length}` : when;
+    breakInbox.length > 1
+      ? `${when} · ${cheerViewIdx + 1}/${breakInbox.length}`
+      : when;
   document.getElementById("cheer-view-msg").innerText = c.msg || "";
   const imgEl = document.getElementById("cheer-view-drawing");
   const oldStrokes = c.strokes || (c.shape?.length ? [c.shape] : []);
@@ -3590,8 +3875,12 @@ function drawShapeThumb(cnv, pts) {
 }
 
 function escapeHtml(str) {
-  return String(str).replace(/[&<>"']/g, (c) =>
-    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c],
+  return String(str).replace(
+    /[&<>"']/g,
+    (c) =>
+      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[
+        c
+      ],
   );
 }
 
@@ -3599,7 +3888,8 @@ function openCheerComposer(id) {
   if (cheersSentThisBreak.has(id)) return;
   cheerTargetId = id;
   const box = document.getElementById("cheer-modal");
-  document.getElementById("cheer-title").innerText = `${MEMBERS[id].name}에게 응원 메시지`;
+  document.getElementById("cheer-title").innerText =
+    `${MEMBERS[id].name}에게 응원 메시지`;
   document.getElementById("my-break-msg-input").value = "";
   clearDrawPad();
   box.hidden = false;
@@ -3683,7 +3973,8 @@ function simplifyStroke(stroke) {
     if (!last || Math.hypot(q.x - last.x, q.y - last.y) >= 3) out.push(q);
   });
   const tail = stroke[stroke.length - 1];
-  if (tail && out.length) out.push({ x: Math.round(tail.x), y: Math.round(tail.y) });
+  if (tail && out.length)
+    out.push({ x: Math.round(tail.x), y: Math.round(tail.y) });
   return out;
 }
 
@@ -3752,7 +4043,9 @@ function sendCheer() {
     const ses = String(currentSession);
     if (!cheersStore[to]) cheersStore[to] = {};
     // 같은 친구에게 같은 세션 메시지는 최근 1개만 보관 (예전 것은 지움)
-    const prev = Array.isArray(cheersStore[to][ses]) ? cheersStore[to][ses] : [];
+    const prev = Array.isArray(cheersStore[to][ses])
+      ? cheersStore[to][ses]
+      : [];
     cheersStore[to][ses] = prev
       .filter((c) => c.from !== myId)
       .concat([{ from: myId, msg: finalMsg, img, at: Date.now() }]);
@@ -3761,13 +4054,23 @@ function sendCheer() {
     if (shared.shadows && shape.length) {
       if (!shared.shadows[myId])
         shared.shadows[myId] = { dateLabel: fmtDate(), events: [], breaks: [] };
-      if (!Array.isArray(shared.shadows[myId].breaks)) shared.shadows[myId].breaks = [];
+      if (!Array.isArray(shared.shadows[myId].breaks))
+        shared.shadows[myId].breaks = [];
       shared.shadows[myId].dateLabel = fmtDate();
       shared.shadows[myId].savedAt = Date.now();
-      shared.shadows[myId].breaks[currentSession - 1] = { msg: finalMsg, shape };
+      shared.shadows[myId].breaks[currentSession - 1] = {
+        msg: finalMsg,
+        shape,
+      };
     }
     if (partnerId !== null && toId === partnerId && shape.length) {
-      shared.liveBreakMessage = { id: Date.now(), senderId: myId, targetId: toId, msg: finalMsg, shape };
+      shared.liveBreakMessage = {
+        id: Date.now(),
+        senderId: myId,
+        targetId: toId,
+        msg: finalMsg,
+        shape,
+      };
     }
   }
 
@@ -3814,7 +4117,9 @@ function openLobby() {
 // 대기방에 함께 있는 친구들 (짝 친구 + 같은 세트 친구, 2명이든 3명이든)
 function getLobbyMateIds() {
   if (partnerId === null) return [];
-  return [...new Set([partnerId, ...getLiveMateIds()])].filter((id) => id !== myId && MEMBERS[id]);
+  return [...new Set([partnerId, ...getLiveMateIds()])].filter(
+    (id) => id !== myId && MEMBERS[id],
+  );
 }
 
 function renderLobbyTokens() {
@@ -3861,7 +4166,8 @@ let lobbyPartnerMovedAt = 0;
 
 function setLobbyChoice(choice) {
   lobbyChoice = choice;
-  lobbyPos = choice === "CONTINUE" ? { x: 75, y: LOBBY_MY_Y } : { x: 25, y: LOBBY_MY_Y };
+  lobbyPos =
+    choice === "CONTINUE" ? { x: 75, y: LOBBY_MY_Y } : { x: 25, y: LOBBY_MY_Y };
   updateLobbyToken();
   syncLobby();
 }
@@ -3951,10 +4257,14 @@ function followPartnerIfAhead() {
       (state === "SETUP" && setupGroupIds.has(x.memberId)),
   );
   const g = candidates.sort(
-    (a, b) => (b.setRev || 0) - (a.setRev || 0) || stageOf(b.activeState, b.session) - stageOf(a.activeState, a.session),
+    (a, b) =>
+      (b.setRev || 0) - (a.setRev || 0) ||
+      stageOf(b.activeState, b.session) - stageOf(a.activeState, a.session),
   )[0];
   if (!g || !g.activeState) return;
-  const inSet = ["WORK", "BREAK", "RETURN", "LIVE_LOBBY"].includes(g.activeState);
+  const inSet = ["WORK", "BREAK", "RETURN", "LIVE_LOBBY"].includes(
+    g.activeState,
+  );
   if (!inSet) return;
 
   // 친구가 새 세트를 먼저 시작함 → 나도 그 세트로 (타이머 설정 · 대기방 · 이전 세트 어디에 있든)
@@ -3984,7 +4294,13 @@ function followPartnerIfAhead() {
     return;
   }
   // 같은 단계면 남은 시간이 더 적은(앞선) 쪽에 맞춤
-  if (mine >= 0 && theirs === mine && ["WORK", "BREAK"].includes(state) && typeof g.timeLeft === "number" && g.timeLeft < timeLeft - 3) {
+  if (
+    mine >= 0 &&
+    theirs === mine &&
+    ["WORK", "BREAK"].includes(state) &&
+    typeof g.timeLeft === "number" &&
+    g.timeLeft < timeLeft - 3
+  ) {
     timeLeft = g.timeLeft;
   }
 }
@@ -3998,10 +4314,12 @@ function jumpToPartnerStage(g) {
   if (typeof g.session === "number") currentSession = g.session;
   if (st === "WORK") {
     startWork();
-    if (typeof g.timeLeft === "number") timeLeft = Math.min(timeLeft, g.timeLeft);
+    if (typeof g.timeLeft === "number")
+      timeLeft = Math.min(timeLeft, g.timeLeft);
   } else if (st === "BREAK") {
     openBreak();
-    if (typeof g.timeLeft === "number") timeLeft = Math.min(timeLeft, g.timeLeft);
+    if (typeof g.timeLeft === "number")
+      timeLeft = Math.min(timeLeft, g.timeLeft);
   } else if (st === "RETURN") {
     enterGate(false);
   }
@@ -4011,15 +4329,19 @@ function syncLobby() {
   if (!MEMBERS[partnerId]) return;
   const ids = getLobbyMateIds();
   // 함께하는 사람이 바뀌었으면 동그라미를 다시 맞춤
-  const shown = [...document.querySelectorAll("#lobby-arena .mate-token")].map((el) => Number(el.dataset.id));
-  if (shown.length !== ids.length || ids.some((id) => !shown.includes(id))) renderLobbyTokens();
+  const shown = [...document.querySelectorAll("#lobby-arena .mate-token")].map(
+    (el) => Number(el.dataset.id),
+  );
+  if (shown.length !== ids.length || ids.some((id) => !shown.includes(id)))
+    renderLobbyTokens();
 
   // 친구마다 '멈추기/계속' 선택 → 동그라미 위치 (여럿이면 옆으로 조금씩 비켜서 안 겹치게)
   const choices = ids.map((id, i) => {
     const guest = guestOf(id);
     let c = "STOP";
     if (guest?.inLiveLobby) c = guest.lobbyChoice || "STOP";
-    else if (demoFriendId === id) c = Date.now() - lobbyOpenedAt > 3000 ? "CONTINUE" : "STOP";
+    else if (demoFriendId === id)
+      c = Date.now() - lobbyOpenedAt > 3000 ? "CONTINUE" : "STOP";
     const offset = (i - (ids.length - 1) / 2) * 22;
     const el = document.getElementById(`lobby-token-${id}`);
     if (el) {
@@ -4028,11 +4350,15 @@ function syncLobby() {
     }
     return { c, guest };
   });
-  const allContinue = choices.length > 0 && choices.every((x) => x.c === "CONTINUE");
+  const allContinue =
+    choices.length > 0 && choices.every((x) => x.c === "CONTINUE");
 
   // 친구들이 10초 동안 움직이지 않으면 '나가기' 활성화
   const sig = choices
-    .map(({ c, guest }) => `${c}|${guest?.lobbyX ?? ""}|${guest?.inLiveLobby ? 1 : 0}`)
+    .map(
+      ({ c, guest }) =>
+        `${c}|${guest?.lobbyX ?? ""}|${guest?.inLiveLobby ? 1 : 0}`,
+    )
     .join("/");
   if (sig !== lobbyPartnerSig) {
     lobbyPartnerSig = sig;
@@ -4040,7 +4366,10 @@ function syncLobby() {
   }
   const exitBtn = document.getElementById("btn-lobby-exit");
   if (exitBtn) {
-    const wait = Math.max(0, 10 - Math.floor((Date.now() - lobbyPartnerMovedAt) / 1000));
+    const wait = Math.max(
+      0,
+      10 - Math.floor((Date.now() - lobbyPartnerMovedAt) / 1000),
+    );
     exitBtn.disabled = wait > 0;
     exitBtn.innerText = wait > 0 ? `나가기 (${wait})` : "나가기";
   }
@@ -4119,7 +4448,8 @@ function handlePartnerLeft() {
   // 나간 친구 때문에 멈춰 있었으면 다시 진행
   if (state === "WORK" && isPaused) {
     if (pausedByPartner && partnerId === null) clearPartnerPause();
-    else if (partnerId === null && resumeReady) finishResume(); // 나는 이미 재개를 눌렀음
+    else if (partnerId === null && resumeReady)
+      finishResume(); // 나는 이미 재개를 눌렀음
     else if (partnerId === null) resetResumeUI();
   }
 
@@ -4157,7 +4487,8 @@ function sendBeat() {
   if (lastBeatTickAt && now - lastBeatTickAt > 5000) beatSeen.clear();
   lastBeatTickAt = now;
   if (!my) return;
-  if (now - lastBeatSentAt < BEAT_EVERY_MS) return;
+  // (폰 시계가 뒤로 바뀐 경우에도 멈추지 않게)
+  if (now - lastBeatSentAt < BEAT_EVERY_MS && now >= lastBeatSentAt) return;
   lastBeatSentAt = now;
   // 새로 열 때마다 큰 번호(현재 초)에서 시작: 예전 접속의 번호와 겹쳐 '응답 없음'으로 오판되지 않게
   my.beat = Math.max((my.beat || 0) + 1, Math.floor(now / 1000));
@@ -4187,10 +4518,30 @@ function getOnlineIds() {
   if (state !== "ACCOUNT_SELECT") set.add(myId);
   if (Array.isArray(guests))
     roomGuests().forEach((g) => {
-      if (typeof g.memberId === "number" && isGuestAlive(g)) set.add(g.memberId);
+      if (typeof g.memberId === "number" && isGuestAlive(g))
+        set.add(g.memberId);
     });
   if (demoFriendId !== null) set.add(demoFriendId);
   return set;
+}
+
+// 앱 버전 (index.html 의 ?v= 와 같게). 폰에 예전 버전이 캐시돼 있으면 설정 · 메모가 서로 안 맞으므로 알려 줌
+const APP_VER = "20261206-22";
+const verWarned = new Set();
+function checkMateVersions() {
+  const ids = state === "SETUP" ? getSetupGroupIds() : isCollabState() || IN_SET_STATES.includes(state) ? getLiveMateIds() : [];
+  ids.forEach((id) => {
+    const g = guestOf(id);
+    if (!g) return;
+    const theirs = typeof g.appVer === "string" ? g.appVer : "";
+    if (theirs === APP_VER) return;
+    const key = `${id}:${theirs}`;
+    if (verWarned.has(key)) return;
+    verWarned.add(key);
+    const name = MEMBERS[id]?.name || "친구";
+    if (theirs > APP_VER) showToast("새 버전이 나왔어요. 앱을 새로고침해 주세요");
+    else showToast(`${withSubjectGa(name)} 예전 버전 앱을 쓰고 있어요. 새로고침해 달라고 해 주세요`);
+  });
 }
 
 function syncRoomState() {
@@ -4226,9 +4577,13 @@ function syncRoomState() {
     my.cursorX = cursorPos.x;
     my.cursorY = cursorPos.y;
     my.brainGymPassed = gatePassed;
-    my.gatePhase = state === "RETURN" ? (gatePassed ? "PASSED" : gatePhase) : "";
+    my.gatePhase =
+      state === "RETURN" ? (gatePassed ? "PASSED" : gatePhase) : "";
     // 바뀌었을 때만 보냄 (매번 새 배열을 쓰면 불필요하게 계속 전송됨)
-    const evs = state === "WORK" ? sessionEvents.filter((ev) => ev.type === "PASS" || ev.type === "MISS") : [];
+    const evs =
+      state === "WORK"
+        ? sessionEvents.filter((ev) => ev.type === "PASS" || ev.type === "MISS")
+        : [];
     const evKey = JSON.stringify(evs);
     if (evKey !== lastCheckEventsKey) {
       lastCheckEventsKey = evKey;
@@ -4238,17 +4593,25 @@ function syncRoomState() {
     my.resumeReadyId = resumeReady ? activePauseId : my.resumeReadyId || 0;
     my.pauseId = isPaused ? activePauseId : my.pauseId || 0;
     my.lastResumedPauseId = lastResumedPauseId;
-    my.pauseReason = isPaused && document.getElementById("pause-reason-box")?.dataset.partnerPaused !== "true" ? pauseReason : "";
+    my.pauseReason =
+      isPaused &&
+      document.getElementById("pause-reason-box")?.dataset.partnerPaused !==
+        "true"
+        ? pauseReason
+        : "";
     // 타이머 설정(세션 수 · 집중 세션)을 친구와 맞추기 위한 값
     my.setupSessions = totalSessions;
     my.setupFocus = focusSession;
     my.setupRev = setupRev;
+    my.appVer = APP_VER;
     my.setStartedAt = setStartedAt;
     my.setRev = setRev;
     my.session = currentSession;
     my.timeLeft = timeLeft;
     my.totalSessions = totalSessions;
-    my.livePartnerId = ["SETUP", ...IN_SET_STATES].includes(state) ? partnerId : null;
+    my.livePartnerId = ["SETUP", ...IN_SET_STATES].includes(state)
+      ? partnerId
+      : null;
     my.joinReqTo = joinReq ? joinReq.to : null;
     my.joinReqId = joinReq ? joinReq.id : 0;
     my.joinAnsTo = joinAns.to;
@@ -4279,12 +4642,16 @@ function syncRoomState() {
   if (state === "START") renderJoinCard();
   adoptJoiner();
   adoptSetupJoiner();
-  const mateKey = getLiveMateIds().sort().join(",") + "|" + [...getOnlineIds()].sort().join(",");
+  const mateKey =
+    getLiveMateIds().sort().join(",") +
+    "|" +
+    [...getOnlineIds()].sort().join(",");
   if (mateKey !== lastMateKey) {
     lastMateKey = mateKey;
     if (state === "WORK") renderStudyRoom();
     if (state === "BREAK") renderBreakRoom();
   }
+  checkMateVersions();
   if (isCollabState()) syncSetupCollab();
   if (isPaused && partnerId !== null) checkLiveResume();
   followPartnerIfAhead();
@@ -4372,10 +4739,10 @@ function syncRoomState() {
       shared.liveCheckTrigger !== lastTriggerId
     ) {
       lastTriggerId = shared.liveCheckTrigger;
-      if (camMode === "OFF" && !isPaused && checksDone < 3 && checkGapOk()) startCheck(true);
+      if (camMode === "OFF" && !isPaused && checksDone < 3 && checkGapOk())
+        startCheck(true);
     }
   }
-
 }
 
 function switchScreen(id) {
@@ -4388,13 +4755,22 @@ function switchScreen(id) {
   const dock = document.getElementById("demo-dock");
   // 휴대폰 상단(상태 표시줄 · 주소창) 색을 화면 배경과 맞춤
   const themeMeta = document.getElementById("theme-color-meta");
-  if (themeMeta) themeMeta.setAttribute("content", id === "screen-account-select" ? "#ff4d4d" : "#faf9f6");
+  if (themeMeta)
+    themeMeta.setAttribute(
+      "content",
+      id === "screen-account-select" ? "#ff4d4d" : "#faf9f6",
+    );
   // 로그인(계정 선택) 화면일 때는 페이지 전체 배경을 그라데이션으로 (따로 떠 있는 층이 아니라 바탕 자체)
-  document.documentElement.classList.toggle("is-login", id === "screen-account-select");
+  document.documentElement.classList.toggle(
+    "is-login",
+    id === "screen-account-select",
+  );
   const collab = document.getElementById("live-setup-collab-layer");
 
   if (collab) {
-    const on = ["screen-setup", "screen-break", "screen-live-lobby"].includes(id) && partnerId !== null;
+    const on =
+      ["screen-setup", "screen-break", "screen-live-lobby"].includes(id) &&
+      partnerId !== null;
     collab.style.display = on ? "block" : "none";
     // 화면이 바뀌면 이전 화면의 메모는 숨김 (이 화면의 메모만 다시 그림)
     document.getElementById("figma-active-pin").style.display = "none";
@@ -4430,16 +4806,26 @@ function renderStepBlocks(id, phase) {
   const parts = [];
   for (let s = 1; s <= totalSessions; s++) {
     // 휴식·관문 단계에서는 방금 끝낸 세션도 완료로 표시
-    const isDone = s < currentSession || (s === currentSession && phase !== "WORK");
+    const isDone =
+      s < currentSession || (s === currentSession && phase !== "WORK");
     const isCurrent = s === currentSession && phase === "WORK";
-    const cls = isDone ? "step-dot done" : isCurrent ? "step-dot current" : "step-dot";
+    const cls = isDone
+      ? "step-dot done"
+      : isCurrent
+        ? "step-dot current"
+        : "step-dot";
     if (s > 1)
-      parts.push(`<span class="step-line ${s <= currentSession ? "done" : ""}"></span>`);
+      parts.push(
+        `<span class="step-line ${s <= currentSession ? "done" : ""}"></span>`,
+      );
     parts.push(`<span class="${cls}">${isDone ? check : s}</span>`);
   }
   wrap.innerHTML = parts.join("");
   wrap.setAttribute("role", "img");
-  wrap.setAttribute("aria-label", `전체 ${totalSessions}세션 중 ${currentSession}번째 세션`);
+  wrap.setAttribute(
+    "aria-label",
+    `전체 ${totalSessions}세션 중 ${currentSession}번째 세션`,
+  );
 }
 
 function getShadows() {
@@ -4475,7 +4861,10 @@ function saveShadowEvents() {
   shared.shadows[myId].savedAt = Date.now();
   shared.shadows[myId].events = [...sessionEvents];
   // 세션 번호별 불시검문 결과 (쉬는 시간에 친구의 같은 세션 결과를 보여 줄 때 씀)
-  if (!shared.shadows[myId].bySession || typeof shared.shadows[myId].bySession !== "object")
+  if (
+    !shared.shadows[myId].bySession ||
+    typeof shared.shadows[myId].bySession !== "object"
+  )
     shared.shadows[myId].bySession = {};
   shared.shadows[myId].bySession[String(currentSession)] = {
     at: Date.now(),
@@ -4485,7 +4874,9 @@ function saveShadowEvents() {
 
 function withObject(name) {
   const code = name.charCodeAt(name.length - 1) - 0xac00;
-  return code >= 0 && code <= 11171 && code % 28 !== 0 ? `${name}이를` : `${name}를`;
+  return code >= 0 && code <= 11171 && code % 28 !== 0
+    ? `${name}이를`
+    : `${name}를`;
 }
 
 function withSubject(name) {
