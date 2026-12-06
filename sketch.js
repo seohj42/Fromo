@@ -3796,6 +3796,13 @@ function getCheckSummary(id) {
     );
     return { checked: events.length, misses: missCount };
   }
+  // 라이브: 같은 방 친구는 지금 이 세트 · 이 세션의 실제 결과 (지난 기록 X)
+  if (partnerId !== null && getLiveMateIds().includes(id)) {
+    const lc = guestOf(id)?.lastCheck;
+    if (lc && lc.setRev === setRev && lc.session === currentSession)
+      return { checked: lc.checked || 0, misses: lc.misses || 0 };
+    return { checked: 0, misses: 0 };
+  }
   const rec = getShadows()[id]?.bySession?.[String(currentSession)];
   if (!rec) return null;
   const events = (rec.events || []).filter(
@@ -4599,7 +4606,7 @@ function getOnlineIds() {
 }
 
 // 앱 버전 (index.html 의 ?v= 와 같게). 폰에 예전 버전이 캐시돼 있으면 설정 · 메모가 서로 안 맞으므로 알려 줌
-const APP_VER = "20261207-04";
+const APP_VER = "20261207-05";
 const verWarned = new Set();
 function checkMateVersions() {
   const ids = state === "SETUP" ? getSetupGroupIds() : isCollabState() || IN_SET_STATES.includes(state) ? getLiveMateIds() : [];
@@ -4658,6 +4665,12 @@ function syncRoomState() {
         ? sessionEvents.filter((ev) => ev.type === "PASS" || ev.type === "MISS")
         : [];
     const evKey = JSON.stringify(evs);
+    // 쉬는 시간에 친구들이 보는 '모두 통과 / n회 실패'용 이번 세션 결과 (쉬는 시간 · 관문에서도 유지)
+    if (["WORK", "BREAK", "RETURN"].includes(state)) {
+      const mine = getCheckSummary(myId);
+      const lc = { setRev, session: currentSession, checked: mine.checked, misses: mine.misses };
+      if (JSON.stringify(lc) !== JSON.stringify(my.lastCheck || null)) my.lastCheck = lc;
+    }
     if (evKey !== lastCheckEventsKey) {
       lastCheckEventsKey = evKey;
       my.checkEvents = evs;
@@ -4718,7 +4731,9 @@ function syncRoomState() {
   const mateKey =
     getLiveMateIds().sort().join(",") +
     "|" +
-    [...getOnlineIds()].sort().join(",");
+    [...getOnlineIds()].sort().join(",") +
+    // 쉬는 시간: 친구 결과(모두 통과 / n회 실패)가 들어오거나 바뀌면 다시 그림
+    (state === "BREAK" ? "|" + getLiveMateIds().map((id) => JSON.stringify(getCheckSummary(id))).join(",") : "");
   if (mateKey !== lastMateKey) {
     lastMateKey = mateKey;
     if (state === "WORK") renderStudyRoom();
