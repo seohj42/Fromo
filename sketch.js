@@ -953,6 +953,8 @@ function drawKeypoints(kps) {
 
 function startCam(mode, promptText) {
   camMode = mode;
+  camStartedAt = Date.now();
+  lastVisionAt = 0;
   camReadyFired = false;
   camReadyHandler = null;
   document.getElementById("cam-prompt").innerText = promptText;
@@ -1036,8 +1038,15 @@ function startCam(mode, promptText) {
 //   그 뒤로는 다시 시작해도 인식이 영영 안 됨 (휴대폰에서 두뇌체조 손 인식이 안 되던 원인)
 // - 여기서는 모델 준비를 기다리고, 오류가 나도 다음 프레임에 다시 시도함
 let visionRun = 0;
+let visionModel = null;
+let visionIsHand = false;
+let lastVisionAt = 0; // 마지막으로 인식 결과가 나온 시각
+let camStartedAt = 0;
+let lastVisionKickAt = 0;
 function runVision(model, isHand) {
   const run = ++visionRun;
+  visionModel = model;
+  visionIsHand = isHand;
   if (!model) return;
   const step = async () => {
     if (run !== visionRun || camMode === "OFF") return;
@@ -1049,6 +1058,7 @@ function runVision(model, isHand) {
         if (run !== visionRun || camMode === "OFF") return;
         if (isHand) hands = res;
         else poses = res;
+        lastVisionAt = Date.now();
         notifyCamReady();
         // 화면이 가려져 그리기가 멈춘 동안에도 판정은 계속
         if (document.hidden) renderCamFrame();
@@ -1058,6 +1068,27 @@ function runVision(model, isHand) {
   };
   step();
 }
+
+// 인식 감시: 휴대폰에서 영상이 멈추거나 인식 호출이 끝나지 않으면(앱 전환 · 메모리 부족 등)
+// 카메라가 켜진 채 아무 판정도 안 하고 멈춤 → 4초 넘게 결과가 없으면 영상을 다시 틀고 인식을 새로 시작
+// 그래도 불시검문에서 30초 넘게 결과가 하나도 없으면(카메라 · 모델 문제) 벌점 없이 검문을 끝내고 카메라를 끔
+setInterval(() => {
+  if (camMode === "OFF" || !video) return;
+  const now = Date.now();
+  const since = Math.max(lastVisionAt, camStartedAt);
+  if (camMode === "RANDOM_CHECK" && now - since > 30000) {
+    stopCam();
+    lastCheckEndLeft = timeLeft;
+    showToast("카메라 인식이 안 돼서 이번 검문은 넘어갈게요");
+    return;
+  }
+  if (now - since > 4000 && now - lastVisionKickAt > 4000 && (visionModel || bodyPose || handPose)) {
+    lastVisionKickAt = now;
+    video.elt?.play?.().catch(() => {});
+    const isHand = camMode === "FINGER_COUNT";
+    runVision(isHand ? handPose : bodyPose, isHand);
+  }
+}, 1000);
 
 // 휴대폰 전면 카메라는 세로 영상이 들어와서, 가로 4:3 캔버스에 그리면 세로로 늘어나 보임
 // → 실제 영상 비율에 맞춰 캔버스·인식 크기·화면 타일 크기를 다시 잡음 (긴 변 320px)
@@ -3204,7 +3235,13 @@ function startSet(opts = {}) {
   if (!opts.keepPins) clearLivePins();
   collabSince = Date.now();
   setStartedAt = Date.now();
-  setRev = Math.max(setRev, partnerGuest()?.setRev || 0) + 1;
+  // 새 세트 번호는 같이 하는 모두(짝 · 타이머 설정 친구 · 라이브 친구)보다 크게
+  // (한 명이라도 예전 세트 번호가 더 크면, 그 친구는 '새 세트'로 안 보고 안 따라와서 둘만 묶였음)
+  const groupIds = new Set([partnerId, ...setupGroupIds, ...getLiveMateIds()]);
+  const topRev = roomGuests()
+    .filter((g) => groupIds.has(g.memberId))
+    .reduce((m, g) => Math.max(m, g.setRev || 0), 0);
+  setRev = Math.max(setRev, topRev) + 1;
   document.getElementById("figma-active-pin").style.display = "none";
   currentSession = 1;
   freeBreakLeft = FREE_BREAK_SEC;
@@ -3960,7 +3997,16 @@ function makeDrawPad(canvasId) {
     ctx.clearRect(0, 0, cnv.width, cnv.height);
   };
   // 그린 그림을 그대로 PNG 이미지로 (점 좌표를 저장해서 다시 그리지 않음)
-  pad.toImage = () => (pad.strokes.length ? cnv.toDataURL("image/png") : "");
+  // 화면에는 140 x 80 크기로만 보이므로 절반 크기(280 x 160)로 줄여서 보냄
+  // (원본 그대로면 그림이 수십~수백 KB라 휴대폰 데이터에서 친구에게 잘 안 넘어갈 수 있음)
+  pad.toImage = () => {
+    if (!pad.strokes.length) return "";
+    const small = document.createElement("canvas");
+    small.width = Math.round(cnv.width / 2);
+    small.height = Math.round(cnv.height / 2);
+    small.getContext("2d").drawImage(cnv, 0, 0, small.width, small.height);
+    return small.toDataURL("image/png");
+  };
   return pad;
 }
 
@@ -4256,6 +4302,31 @@ function followPartnerIfAhead() {
       // 타이머 설정을 같이 하던 친구가 먼저 시작하면 따라감
       (state === "SETUP" && setupGroupIds.has(x.memberId)),
   );
+  // 타이머 설정 중: 같이 설정하던 친구가 시작했으면 세트 번호와 상관없이 그 세트로 따라감
+  if (state === "SETUP") {
+    const starter = candidates
+      .filter(
+        (x) =>
+          setupGroupIds.has(x.memberId) &&
+          ["WORK", "BREAK", "RETURN"].includes(x.activeState) &&
+          isGuestAlive(x),
+      )
+      .sort((a, b) => (b.setRev || 0) - (a.setRev || 0))[0];
+    if (starter) {
+      followLock = Date.now() + 1500;
+      if (typeof starter.totalSessions === "number") totalSessions = starter.totalSessions;
+      if (typeof starter.setupFocus === "boolean") {
+        focusSession = starter.setupFocus;
+        const t = document.getElementById("focus-session-toggle");
+        if (t) t.checked = focusSession;
+      }
+      startSet({ keepPartner: true });
+      setStartedAt = starter.setStartedAt;
+      setRev = starter.setRev || setRev;
+      jumpToPartnerStage(starter);
+      return;
+    }
+  }
   const g = candidates.sort(
     (a, b) =>
       (b.setRev || 0) - (a.setRev || 0) ||
@@ -4526,7 +4597,7 @@ function getOnlineIds() {
 }
 
 // 앱 버전 (index.html 의 ?v= 와 같게). 폰에 예전 버전이 캐시돼 있으면 설정 · 메모가 서로 안 맞으므로 알려 줌
-const APP_VER = "20261206-22";
+const APP_VER = "20261207-02";
 const verWarned = new Set();
 function checkMateVersions() {
   const ids = state === "SETUP" ? getSetupGroupIds() : isCollabState() || IN_SET_STATES.includes(state) ? getLiveMateIds() : [];
