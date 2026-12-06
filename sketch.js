@@ -340,7 +340,6 @@ let camMode = "OFF";
 let camTimer = null;
 let faceDetected = false;
 let facePresentFrames = 0;
-let bgVisionTimer = null;
 
 function setup() {
   const cnv = createCanvas(320, 240);
@@ -835,60 +834,14 @@ function startCam(mode, promptText) {
 
   const attachDetectors = () => {
     if (!video || !video.elt) return;
-    if (bodyPose && bodyPose.detectStop) bodyPose.detectStop();
-    if (handPose && handPose.detectStop) handPose.detectStop();
-
     const isHand = mode === "FINGER_COUNT";
-    if (isHand) {
-      if (!handPose && typeof ml5 !== "undefined" && ml5.handPose) {
-        handPose = ml5.handPose({ maxHands: 2 }, () =>
-          handPose.detectStart(detectCanvas, (res) => {
-            hands = res;
-            notifyCamReady();
-          }),
-        );
-      } else if (handPose) {
-        handPose.detectStart(detectCanvas, (res) => {
-          hands = res;
-          notifyCamReady();
-        });
-      }
-    } else {
-      if (!bodyPose && typeof ml5 !== "undefined" && ml5.bodyPose) {
-        bodyPose = ml5.bodyPose("MoveNet", () =>
-          bodyPose.detectStart(detectCanvas, (res) => {
-            poses = res;
-            notifyCamReady();
-          }),
-        );
-      } else if (bodyPose) {
-        bodyPose.detectStart(detectCanvas, (res) => {
-          poses = res;
-          notifyCamReady();
-        });
-      }
-    }
+    if (isHand && !handPose && typeof ml5 !== "undefined" && ml5.handPose)
+      handPose = ml5.handPose({ maxHands: 2 }, () => {});
+    if (!isHand && !bodyPose && typeof ml5 !== "undefined" && ml5.bodyPose)
+      bodyPose = ml5.bodyPose("MoveNet", () => {});
     updateDetectCanvas();
     loop();
-
-    clearInterval(bgVisionTimer);
-    bgVisionTimer = setInterval(async () => {
-      if (
-        camMode === "OFF" ||
-        !video?.elt ||
-        video.elt.readyState < 2 ||
-        !document.hidden
-      )
-        return;
-      try {
-        if (!updateDetectCanvas()) return;
-        if (isHand && handPose?.detect)
-          hands = (await handPose.detect(detectCanvas)) || hands;
-        else if (bodyPose?.detect)
-          poses = (await bodyPose.detect(detectCanvas)) || poses;
-        renderCamFrame();
-      } catch (e) {}
-    }, 180);
+    runVision(isHand ? handPose : bodyPose, isHand);
   };
 
   if (!video) {
@@ -935,6 +888,34 @@ function startCam(mode, promptText) {
     video.elt.play();
     attachDetectors();
   }
+}
+
+// 인식 반복: ml5 의 detectStart 대신 직접 돌림
+// - ml5 는 모델이 다 받아지기 전에 시작하면 오류로 멈춘 뒤 '실행 중' 표시가 남아서,
+//   그 뒤로는 다시 시작해도 인식이 영영 안 됨 (휴대폰에서 두뇌체조 손 인식이 안 되던 원인)
+// - 여기서는 모델 준비를 기다리고, 오류가 나도 다음 프레임에 다시 시도함
+let visionRun = 0;
+function runVision(model, isHand) {
+  const run = ++visionRun;
+  if (!model) return;
+  const step = async () => {
+    if (run !== visionRun || camMode === "OFF") return;
+    try {
+      await model.ready;
+      if (run !== visionRun || camMode === "OFF") return;
+      if (updateDetectCanvas()) {
+        const res = (await model.detect(detectCanvas)) || [];
+        if (run !== visionRun || camMode === "OFF") return;
+        if (isHand) hands = res;
+        else poses = res;
+        notifyCamReady();
+        // 화면이 가려져 그리기가 멈춘 동안에도 판정은 계속
+        if (document.hidden) renderCamFrame();
+      }
+    } catch (e) {}
+    setTimeout(step, document.hidden ? 180 : 30);
+  };
+  step();
 }
 
 // 휴대폰 전면 카메라는 세로 영상이 들어와서, 가로 4:3 캔버스에 그리면 세로로 늘어나 보임
@@ -988,9 +969,7 @@ function stopCam() {
   camReadyHandler = null;
   camMode = "OFF";
   noLoop();
-  clearInterval(bgVisionTimer);
-  if (bodyPose && bodyPose.detectStop) bodyPose.detectStop();
-  if (handPose && handPose.detectStop) handPose.detectStop();
+  visionRun++; // 인식 반복 멈춤
   // 카메라가 아직 켜지는 중이어도 영상 요소를 지움 (켜지면 위의 콜백에서 바로 끔)
   if (video) {
     video.elt?.srcObject?.getTracks?.().forEach((t) => t.stop());
@@ -2510,6 +2489,7 @@ function startStudy() {
 
 function openSetup() {
   state = "SETUP";
+  setupGroupIds = new Set();
   // 새 타이머를 설정할 때는 최근 댓글도 지움 (이전 세트·쉬는 시간 댓글이 남지 않게)
   if (my) my.livePin = null;
   // 타이머 설정 화면에서는 최근(10분 안) 메모만
@@ -2789,7 +2769,13 @@ function syncSetupCollab() {
 
   renderLivePins();
   if (state === "SETUP") {
-    setupGroupIds = new Set(getSetupGroupIds());
+    // 같이 설정하던 친구가 먼저 '시작하기'를 누르면 설정 화면을 떠나므로,
+    // 그 친구(세트 진행 중)는 그룹에 남겨 둬야 나머지가 따라 들어감
+    const started = [...setupGroupIds].filter((id) => {
+      const g = Array.isArray(guests) ? guests.find((x) => x.memberId === id) : null;
+      return g && IN_SET_STATES.includes(g.activeState) && isGuestAlive(g);
+    });
+    setupGroupIds = new Set([...getSetupGroupIds(), ...started]);
     (Array.isArray(guests) ? guests : [])
       .filter((g) => g.memberId === partnerId || setupGroupIds.has(g.memberId))
       .forEach((g) => syncSetupFromPartner(g));
