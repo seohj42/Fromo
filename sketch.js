@@ -553,13 +553,50 @@ function setFocusSession(on) {
 let setupRev = 0;
 
 function partnerGuest() {
-  return Array.isArray(guests) ? guests.find((g) => g.memberId === partnerId) : null;
+  return guestOf(partnerId);
+}
+
+// 같은 사람이 두 번 접속해 있을 수 있음 (폰에서 앱이 새로 열려도 예전 연결이 서버에 잠시 남음,
+// 다른 기기에 같은 계정 탭이 켜져 있음 등). 그럴 땐 '지금 살아 있는' 접속 하나만 그 사람으로 봄.
+// (예전 연결을 먼저 집으면 다시 들어온 친구가 안 보이거나 일시정지가 안 전해짐)
+function guestScore(g) {
+  return (
+    (isGuestAlive(g) ? 4 : 0) +
+    (IN_SET_STATES.includes(g.activeState) ? 2 : 0) +
+    ((g.setRev || 0) === setRev ? 1 : 0)
+  );
+}
+function betterGuest(a, b) {
+  // 신호 번호는 '지금 시각(초)'을 따라 올라가므로, 번호가 확실히 더 큰 쪽이 더 최근에 살아 있는 접속
+  if (typeof a.beat === "number" && typeof b.beat === "number" && Math.abs(a.beat - b.beat) > 6)
+    return b.beat > a.beat ? b : a;
+  const d = guestScore(b) - guestScore(a);
+  if (d !== 0) return d > 0 ? b : a;
+  return (b.beat || 0) > (a.beat || 0) ? b : a;
+}
+function roomGuests() {
+  if (!Array.isArray(guests)) return [];
+  const best = new Map();
+  guests.forEach((g) => {
+    if (!g || typeof g.memberId !== "number") return;
+    const prev = best.get(g.memberId);
+    best.set(g.memberId, prev ? betterGuest(prev, g) : g);
+  });
+  return [...best.values()];
+}
+function guestOf(id) {
+  if (id === null || id === undefined || !Array.isArray(guests)) return null;
+  let found = null;
+  guests.forEach((g) => {
+    if (g && g.memberId === id) found = found ? betterGuest(found, g) : g;
+  });
+  return found;
 }
 
 // 타이머 설정 화면에 같이 있는 친구들 (짝으로 이어진 사람 모두, 2명이든 3명이든)
 let setupGroupIds = new Set();
 function getSetupGroupIds() {
-  const list = (Array.isArray(guests) ? guests : []).filter(
+  const list = roomGuests().filter(
     (g) => typeof g.memberId === "number" && g.memberId !== myId && g.activeState === "SETUP" && isGuestAlive(g),
   );
   const group = new Set([myId]);
@@ -584,7 +621,7 @@ function getSetupGroupIds() {
 
 function bumpSetupRev() {
   const ids = new Set([partnerId, ...setupGroupIds]);
-  const top = (Array.isArray(guests) ? guests : [])
+  const top = roomGuests()
     .filter((g) => ids.has(g.memberId))
     .reduce((m, g) => Math.max(m, g.setupRev || 0), 0);
   setupRev = Math.max(setupRev, top) + 1;
@@ -1583,15 +1620,37 @@ function passGate() {
 // 라이브 참여자: 나 + 같은 세트(세트 번호가 같은)를 진행 중인 친구들 (2명이든 3명이든)
 function getLiveGuests() {
   if (!Array.isArray(guests) || partnerId === null) return [];
-  return guests.filter(
+  // 같은 세트(세트 번호가 같은)를 진행 중이고 응답이 있는(폰 잠김 · 앱 멈춤 15초 이상 아님) 친구들
+  const list = roomGuests().filter(
     (g) =>
-      typeof g.memberId === "number" &&
       g.memberId !== myId &&
-      ["WORK", "BREAK", "RETURN", "LIVE_LOBBY"].includes(g.activeState) &&
-      (g.memberId === partnerId || (g.setRev || 0) === setRev) &&
-      // 응답이 없는(폰 잠김 · 앱 멈춤, 15초 이상 신호 없음) 친구는 나간 것으로 봄
+      IN_SET_STATES.includes(g.activeState) &&
       isGuestAlive(g),
   );
+  const ids = new Set([partnerId]);
+  list.forEach((g) => {
+    if ((g.setRev || 0) === setRev) ids.add(g.memberId);
+  });
+  // 세트 번호가 어긋나도 짝으로 이어진 사람은 같은 방 (A가 B를 짝으로 보면 B도 A를 같은 방으로 봄)
+  // → 셋인데 누구는 셋, 누구는 둘로 보이는 '방 쪼개짐'을 막음. 어긋난 세트 번호는 앞선 쪽으로 따라가며 맞춰짐
+  // (단, 이전 세트의 대기방에 남아 있는 사람은 새 세트에 끌어들이지 않음)
+  const linkable = (g) => (g.activeState === "LIVE_LOBBY") === (state === "LIVE_LOBBY");
+  let grew = true;
+  while (grew) {
+    grew = false;
+    list.forEach((g) => {
+      if (ids.has(g.memberId) || !linkable(g)) return;
+      const linked =
+        g.livePartnerId === myId ||
+        ids.has(g.livePartnerId) ||
+        list.some((x) => ids.has(x.memberId) && x.livePartnerId === g.memberId);
+      if (linked) {
+        ids.add(g.memberId);
+        grew = true;
+      }
+    });
+  }
+  return list.filter((g) => ids.has(g.memberId));
 }
 
 // 함께 라이브 중인 친구 id 목록 (데모 친구 포함)
@@ -1599,7 +1658,7 @@ function getLiveMateIds() {
   if (partnerId === null) return [];
   const ids = new Set(getLiveGuests().map((g) => g.memberId));
   // 짝 친구는 실제로 같은 화면 흐름(설정 · 집중 · 휴식 · 관문 · 대기방)에 들어와 있을 때만 함께하는 사람으로 봄
-  const pg = Array.isArray(guests) ? guests.find((g) => g.memberId === partnerId) : null;
+  const pg = guestOf(partnerId);
   if (demoFriendId === partnerId || (pg && ["SETUP", ...IN_SET_STATES].includes(pg.activeState) && isGuestAlive(pg)))
     ids.add(partnerId);
   ids.delete(myId);
@@ -2184,7 +2243,7 @@ const IN_SET_STATES = ["WORK", "BREAK", "RETURN", "LIVE_LOBBY"];
 
 function getStudyingGuests() {
   if (!Array.isArray(guests)) return [];
-  return guests.filter(
+  return roomGuests().filter(
     (g) =>
       typeof g.memberId === "number" &&
       g.memberId !== myId &&
@@ -2196,7 +2255,7 @@ function getStudyingGuests() {
 // 타이머 설정 화면에 들어가 있는 친구들 (아직 시작 전)
 function getSetupGuests() {
   if (!Array.isArray(guests)) return [];
-  return guests.filter(
+  return roomGuests().filter(
     (g) => typeof g.memberId === "number" && g.memberId !== myId && g.activeState === "SETUP" && isGuestAlive(g),
   );
 }
@@ -2324,7 +2383,7 @@ const handledJoinIds = new Set();
 const JOIN_TIMEOUT_MS = 30000;
 
 function requestJoin(id) {
-  const g = Array.isArray(guests) ? guests.find((x) => x.memberId === id) : null;
+  const g = guestOf(id);
   if (!g || !IN_SET_STATES.includes(g.activeState)) {
     startStudy();
     return;
@@ -2347,7 +2406,7 @@ function cancelJoinRequest() {
 function checkJoinAnswer() {
   if (!joinReq) return;
   const name = MEMBERS[joinReq.to]?.name || "친구";
-  const target = Array.isArray(guests) ? guests.find((g) => g.memberId === joinReq.to) : null;
+  const target = guestOf(joinReq.to);
   if (!target || !IN_SET_STATES.includes(target.activeState)) {
     cancelJoinRequest();
     showToast(`${withSubjectGa(name)} 공부를 마쳤어요`);
@@ -2375,9 +2434,10 @@ function checkJoinAsk() {
   if (!modal) return;
   if (joinAsk) {
     // 상대가 요청을 취소했거나, 이미 같은 방 친구가 대신 답한 경우 닫음
-    const g = Array.isArray(guests) ? guests.find((x) => x.memberId === joinAsk.from) : null;
+    // 같은 사람의 접속이 둘 이상이어도(예전 연결이 남은 경우) 요청을 보낸 접속이 있으면 유지
+    const stillAsking = guests.some((x) => x.memberId === joinAsk.from && x.joinReqId === joinAsk.id);
     const answeredByMate = Array.isArray(guests) && guests.some((x) => x.joinAnsTo === joinAsk.from && x.joinAnsId === joinAsk.id);
-    if (!g || g.joinReqId !== joinAsk.id || answeredByMate || !IN_SET_STATES.includes(state)) {
+    if (!stillAsking || answeredByMate || !IN_SET_STATES.includes(state)) {
       handledJoinIds.add(joinAsk.id);
       joinAsk = null;
       modal.style.display = "none";
@@ -2424,7 +2484,7 @@ function answerJoin(ok) {
 
 // 친구가 진행 중인 세트 · 세션 · 단계로 바로 들어감
 function joinLive(id) {
-  const g = Array.isArray(guests) ? guests.find((x) => x.memberId === id) : null;
+  const g = guestOf(id);
   if (!g || !IN_SET_STATES.includes(g.activeState)) {
     startStudy();
     return;
@@ -2795,7 +2855,7 @@ function submitPin() {
 const SETUP_PIN_MS = 3 * 60 * 1000; // 타이머 설정 화면 메모는 3분 뒤 사라짐
 // 나 · 친구의 최신 메모 1개씩 (이 화면 · 이 세션에 남긴 것만, 30분 지나면 숨김)
 function getVisiblePin(id) {
-  const g = id === myId ? my : Array.isArray(guests) ? guests.find((x) => x.memberId === id) : null;
+  const g = id === myId ? my : guestOf(id);
   const pin = g?.livePin;
   if (!pin || (pin.screen || "SETUP") !== state) return null;
   // 타이머 설정: 이번 설정 차례(남긴 사람의 세트 번호가 그대로)에 남긴, 3분 안 메모만
@@ -2863,15 +2923,13 @@ function syncSetupCollab() {
   if (!partner) return;
   const cursorEl = document.getElementById("partner-live-cursor");
   const nameEl = document.getElementById("partner-cursor-name");
-  const guest = Array.isArray(guests)
-    ? guests.find((g) => g.memberId === partnerId)
-    : null;
+  const guest = guestOf(partnerId);
 
   // 휴대폰에는 마우스 커서가 없으므로 커서는 보여 주지 않고, 친구가 누른 위치만 잠깐 표시
   cursorEl.style.display = "none";
   // 같은 방 친구 모두의 누른 위치 표시
   const mateIds = new Set([partnerId, ...(state === "SETUP" ? getSetupGroupIds() : getLiveMateIds())]);
-  (Array.isArray(guests) ? guests : []).forEach((g) => {
+  roomGuests().forEach((g) => {
     if (!mateIds.has(g.memberId) || g.activeState !== state || !g.tapAt) return;
     if (partnerTapSeen.get(g.memberId) === g.tapAt) return;
     partnerTapSeen.set(g.memberId, g.tapAt);
@@ -2883,11 +2941,11 @@ function syncSetupCollab() {
     // 같이 설정하던 친구가 먼저 '시작하기'를 누르면 설정 화면을 떠나므로,
     // 그 친구(세트 진행 중)는 그룹에 남겨 둬야 나머지가 따라 들어감
     const started = [...setupGroupIds].filter((id) => {
-      const g = Array.isArray(guests) ? guests.find((x) => x.memberId === id) : null;
+      const g = guestOf(id);
       return g && IN_SET_STATES.includes(g.activeState) && isGuestAlive(g);
     });
     setupGroupIds = new Set([...getSetupGroupIds(), ...started]);
-    (Array.isArray(guests) ? guests : [])
+    roomGuests()
       .filter((g) => g.memberId === partnerId || setupGroupIds.has(g.memberId))
       .forEach((g) => syncSetupFromPartner(g));
   }
@@ -3251,7 +3309,7 @@ function checkLiveResume() {
   // 친구가 준비됐거나, 이미 재개했으면(내가 마지막으로 누른 경우) 준비된 것으로 봄
   const isReady = (id) => {
     if (id === demoFriendId) return true;
-    const g = Array.isArray(guests) ? guests.find((x) => x.memberId === id) : null;
+    const g = guestOf(id);
     if (!g || !isGuestAlive(g)) return true; // 나간 사람 · 응답 없는 사람은 기다리지 않음
     return (
       g.resumeReadyId === activePauseId ||
@@ -3262,7 +3320,7 @@ function checkLiveResume() {
   const total = 1 + mates.length;
   const readyMates = mates.filter(isReady).length;
   const count = (resumeReady ? 1 : 0) + (resumeReady ? readyMates : mates.filter((id) => {
-    const g = Array.isArray(guests) ? guests.find((x) => x.memberId === id) : null;
+    const g = guestOf(id);
     return id !== demoFriendId && g?.resumeReadyId === activePauseId;
   }).length);
   updateResumeButton(Math.min(total, count), total);
@@ -3885,7 +3943,7 @@ function followPartnerIfAhead() {
   if (partnerId === null || demoFriendId === partnerId) return;
   if (Date.now() < followLock) return;
   // 함께하는 사람 중 가장 앞서 있는 사람을 기준으로
-  const candidates = (Array.isArray(guests) ? guests : []).filter(
+  const candidates = roomGuests().filter(
     (x) =>
       x.memberId === partnerId ||
       getLiveMateIds().includes(x.memberId) ||
@@ -3958,7 +4016,7 @@ function syncLobby() {
 
   // 친구마다 '멈추기/계속' 선택 → 동그라미 위치 (여럿이면 옆으로 조금씩 비켜서 안 겹치게)
   const choices = ids.map((id, i) => {
-    const guest = Array.isArray(guests) ? guests.find((g) => g.memberId === id) : null;
+    const guest = guestOf(id);
     let c = "STOP";
     if (guest?.inLiveLobby) c = guest.lobbyChoice || "STOP";
     else if (demoFriendId === id) c = Date.now() - lobbyOpenedAt > 3000 ? "CONTINUE" : "STOP";
@@ -4036,7 +4094,7 @@ function toggleDemoFriend() {
 function handlePartnerLeft() {
   const leftId = partnerId;
   const name = MEMBERS[leftId]?.name || "친구";
-  const others = (Array.isArray(guests) ? guests : []).filter(
+  const others = roomGuests().filter(
     (g) =>
       typeof g.memberId === "number" &&
       g.memberId !== myId &&
@@ -4101,7 +4159,8 @@ function sendBeat() {
   if (!my) return;
   if (now - lastBeatSentAt < BEAT_EVERY_MS) return;
   lastBeatSentAt = now;
-  my.beat = (my.beat || 0) + 1;
+  // 새로 열 때마다 큰 번호(현재 초)에서 시작: 예전 접속의 번호와 겹쳐 '응답 없음'으로 오판되지 않게
+  my.beat = Math.max((my.beat || 0) + 1, Math.floor(now / 1000));
 }
 
 function isGuestAlive(g) {
@@ -4127,7 +4186,7 @@ function getOnlineIds() {
   const set = new Set();
   if (state !== "ACCOUNT_SELECT") set.add(myId);
   if (Array.isArray(guests))
-    guests.forEach((g) => {
+    roomGuests().forEach((g) => {
       if (typeof g.memberId === "number" && isGuestAlive(g)) set.add(g.memberId);
     });
   if (demoFriendId !== null) set.add(demoFriendId);
@@ -4249,9 +4308,7 @@ function syncRoomState() {
           ? `${subj} 일시정지 중...`
           : `${subj} 공부하는 중...`;
       } else if (getLiveMateIds().includes(m.id)) {
-        const guest = Array.isArray(guests)
-          ? guests.find((g) => g.memberId === m.id)
-          : null;
+        const guest = guestOf(m.id);
         if (guest?.isLiveStudying) {
           fillEl.style.width = gaugeWidth(guest.progressPct || 0);
           // 친구의 불시검문 결과(통과 · 실패)도 친구 바에 점으로 표시
