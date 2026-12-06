@@ -3805,7 +3805,7 @@ function getCheckSummary(id) {
   }
   const rec = getShadows()[id]?.bySession?.[String(currentSession)];
   if (!rec) return null;
-  const events = (rec.events || []).filter(
+  const events = ghostSessionEvents(id).filter(
     (ev) => ev.type === "PASS" || ev.type === "MISS",
   );
   return {
@@ -4606,7 +4606,7 @@ function getOnlineIds() {
 }
 
 // 앱 버전 (index.html 의 ?v= 와 같게). 폰에 예전 버전이 캐시돼 있으면 설정 · 메모가 서로 안 맞으므로 알려 줌
-const APP_VER = "20261207-05";
+const APP_VER = "20261207-06";
 const verWarned = new Set();
 function checkMateVersions() {
   const ids = state === "SETUP" ? getSetupGroupIds() : isCollabState() || IN_SET_STATES.includes(state) ? getLiveMateIds() : [];
@@ -4807,8 +4807,9 @@ function syncRoomState() {
       } else {
         fillEl.style.width = gaugeWidth(myPct);
         bubbleEl.innerText = `${subj} 공부하는 중...`;
-        shadows[m.id]?.events?.forEach((ev, idx) => {
-          const dotId = `ghost-ev-${m.id}-${idx}`;
+        // 친구가 지난번 공부에서 '같은 세션 번호'에 남긴 기록 (없으면 점 없음)
+        ghostSessionEvents(m.id).forEach((ev, idx) => {
+          const dotId = `ghost-ev-${m.id}-${currentSession}-${idx}`;
           if (myPct >= ev.pct && !document.getElementById(dotId)) {
             addTrackDot(
               m.id,
@@ -4922,6 +4923,13 @@ function renderStepBlocks(id, phase) {
 function getShadows() {
   return shared?.shadows || DEFAULT_SHADOWS;
 }
+
+// 친구 클론(고스트)의 이번 세션 번호 기록: 친구가 가장 최근에 한 공부의 같은 세션 번호 기록
+// (그 공부에서 이 세션까지 안 했으면 빈 기록 → '기록 없음')
+function ghostSessionEvents(id) {
+  const rec = getShadows()[id]?.bySession?.[String(currentSession)];
+  return Array.isArray(rec?.events) ? rec.events : [];
+}
 function getYellowCards() {
   return missCount + pauseCount;
 }
@@ -4951,12 +4959,16 @@ function saveShadowEvents() {
   shared.shadows[myId].dateLabel = fmtDate();
   shared.shadows[myId].savedAt = Date.now();
   shared.shadows[myId].events = [...sessionEvents];
-  // 세션 번호별 불시검문 결과 (쉬는 시간에 친구의 같은 세션 결과를 보여 줄 때 씀)
+  // 세션 번호별 불시검문 결과 (친구가 혼자 공부할 때 같은 세션 번호의 내 기록을 보여 줌)
+  // 새로 공부를 시작했으면 예전 공부의 세션 기록은 지움 → 언제나 '가장 최근에 한 공부' 한 번의 기록만 남음
+  // (예: 어제 3세션까지 했으면 4세션은 기록 없음. 그 전날 4세션 기록이 섞이지 않게)
   if (
     !shared.shadows[myId].bySession ||
-    typeof shared.shadows[myId].bySession !== "object"
+    typeof shared.shadows[myId].bySession !== "object" ||
+    shared.shadows[myId].runAt !== setStartedAt
   )
     shared.shadows[myId].bySession = {};
+  shared.shadows[myId].runAt = setStartedAt;
   shared.shadows[myId].bySession[String(currentSession)] = {
     at: Date.now(),
     events: [...sessionEvents],
