@@ -2826,6 +2826,7 @@ body:has(#screen-setup.active) .brand-logo {
 .join-modal .modal-msg-body {
   color: #323231;
   font-weight: 400;
+  text-align: left;
 }
 
 .join-modal .modal-tag {
