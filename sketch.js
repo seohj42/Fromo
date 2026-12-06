@@ -1532,7 +1532,9 @@ function getLiveGuests() {
       typeof g.memberId === "number" &&
       g.memberId !== myId &&
       ["WORK", "BREAK", "RETURN", "LIVE_LOBBY"].includes(g.activeState) &&
-      (g.memberId === partnerId || (g.setRev || 0) === setRev),
+      (g.memberId === partnerId || (g.setRev || 0) === setRev) &&
+      // 응답이 없는(폰 잠김 · 앱 멈춤, 15초 이상 신호 없음) 친구는 나간 것으로 봄
+      isGuestAlive(g),
   );
 }
 
@@ -1542,7 +1544,7 @@ function getLiveMateIds() {
   const ids = new Set(getLiveGuests().map((g) => g.memberId));
   // 짝 친구는 실제로 같은 화면 흐름(설정 · 집중 · 휴식 · 관문 · 대기방)에 들어와 있을 때만 함께하는 사람으로 봄
   const pg = Array.isArray(guests) ? guests.find((g) => g.memberId === partnerId) : null;
-  if (demoFriendId === partnerId || (pg && ["SETUP", ...IN_SET_STATES].includes(pg.activeState)))
+  if (demoFriendId === partnerId || (pg && ["SETUP", ...IN_SET_STATES].includes(pg.activeState) && isGuestAlive(pg)))
     ids.add(partnerId);
   ids.delete(myId);
   return [...ids];
@@ -3141,7 +3143,7 @@ function checkLiveResume() {
   const isReady = (id) => {
     if (id === demoFriendId) return true;
     const g = Array.isArray(guests) ? guests.find((x) => x.memberId === id) : null;
-    if (!g) return true; // 나간 사람은 기다리지 않음
+    if (!g || !isGuestAlive(g)) return true; // 나간 사람 · 응답 없는 사람은 기다리지 않음
     return (
       g.resumeReadyId === activePauseId ||
       g.lastResumedPauseId === activePauseId ||
@@ -3931,7 +3933,8 @@ function handlePartnerLeft() {
       g.memberId !== myId &&
       g.memberId !== leftId &&
       IN_SET_STATES.includes(g.activeState) &&
-      (g.setRev || 0) === setRev,
+      (g.setRev || 0) === setRev &&
+      isGuestAlive(g),
   );
   const pauseBox = document.getElementById("pause-reason-box");
   const pausedByPartner = pauseBox?.dataset.partnerPaused === "true";
@@ -3979,9 +3982,14 @@ const BEAT_STALE_MS = 15000;
 let lastBeatSentAt = 0;
 const beatSeen = new Map(); // memberId → { beat, at }
 
+let lastBeatTickAt = 0;
 function sendBeat() {
-  if (!my) return;
   const now = Date.now();
+  // 내 앱이 멈췄다가(폰 잠김 등) 다시 깨어난 경우: 그동안 친구 신호를 못 받았을 뿐이므로
+  // 친구들을 응답 없음으로 보지 않게 기록을 새로 시작 (15초 동안 다시 신호를 기다림)
+  if (lastBeatTickAt && now - lastBeatTickAt > 5000) beatSeen.clear();
+  lastBeatTickAt = now;
+  if (!my) return;
   if (now - lastBeatSentAt < BEAT_EVERY_MS) return;
   lastBeatSentAt = now;
   my.beat = (my.beat || 0) + 1;
@@ -4093,7 +4101,8 @@ function syncRoomState() {
         guests.some(
           (g) =>
             g.memberId === partnerId &&
-            !["ACCOUNT_SELECT", "START"].includes(g.activeState),
+            !["ACCOUNT_SELECT", "START"].includes(g.activeState) &&
+            isGuestAlive(g),
         ));
     if (connected) partnerWasPresent = true;
     else if (partnerWasPresent) handlePartnerLeft();
