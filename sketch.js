@@ -295,14 +295,25 @@ function connectPartyAsync() {
     };
     shared = partyLoadShared("shared", undefined, (loaded) => {
       Object.entries(SHARED_DEFAULTS).forEach(([key, value]) => {
-        if (loaded[key] === undefined) loaded[key] = value;
+        if (loaded[key] !== undefined) return;
+        // 서버가 초기화돼 기본 단어로 다시 채울 때, 이 기기에서 지운 걸로 기억하는 기본 단어는 빼고 채움
+        if (key === "vocab") {
+          const del = new Set(readVocabBackup().deleted.map(vocabKey));
+          value = value.filter((v) => !del.has(vocabKey(v.word)));
+        }
+        loaded[key] = value;
       });
       refreshProfiles(true);
       refreshCalendarColors(true);
       restoreVocabFromBackup();
+      syncCalendarBackup();
     });
 
-    profilesStore = partyLoadShared("fromo_profiles", undefined, () => refreshProfiles(true));
+    profilesStore = partyLoadShared("fromo_profiles", undefined, () => {
+      profilesLoaded = true;
+      restoreProfilesFromBackup();
+      refreshProfiles(true);
+    });
     cheersStore = partyLoadShared("fromo_cheers");
 
     my = partyLoadMyShared({
@@ -615,6 +626,41 @@ function skipGateForFocus() {
 // shared.profiles["id"] = { nickname, photo }
 // ==========================================
 MEMBERS.forEach((m) => (m.baseName = m.name));
+
+// 닉네임 · 프로필 사진도 이 기기에 백업 (p5.party 데모 서버가 초기화돼도 다시 채움)
+// - 서버가 초기화되면 그 사람 항목이 통째로 사라짐 → 그때만 백업으로 채움
+// - 직접 '기본 이미지로 바꾸기'를 하거나 닉네임을 지우면 항목은 남고 값만 비므로 되살리지 않음
+const PROFILE_BACKUP_KEY = "fromo_profile_backup_v1";
+let profilesLoaded = false; // 서버에서 프로필을 다 받아온 뒤에만 백업 · 복원
+function backupProfiles() {
+  if (!profilesStore || !profilesLoaded) return;
+  try {
+    const out = {};
+    MEMBERS.forEach((m) => {
+      const p = profilesStore[String(m.id)];
+      if (p) out[m.id] = { nickname: p.nickname || "", photo: p.photo || "" };
+    });
+    if (Object.keys(out).length) localStorage.setItem(PROFILE_BACKUP_KEY, JSON.stringify(out));
+  } catch (e) {}
+}
+function restoreProfilesFromBackup() {
+  if (!profilesStore || !profilesLoaded) return;
+  let b = {};
+  try { b = JSON.parse(localStorage.getItem(PROFILE_BACKUP_KEY)) || {}; } catch (e) {}
+  let changed = false;
+  MEMBERS.forEach((m) => {
+    const k = String(m.id);
+    const saved = b[k];
+    if (profilesStore[k] || !saved || (!saved.nickname && !saved.photo)) return;
+    profilesStore[k] = { nickname: saved.nickname || "", photo: saved.photo || "" };
+    changed = true;
+  });
+  if (changed) refreshProfiles(true);
+  backupProfiles();
+}
+setInterval(() => {
+  restoreProfilesFromBackup();
+}, 5000);
 
 function getProfile(id) {
   return profilesStore?.[String(id)] || {};
@@ -1014,24 +1060,34 @@ function checkBodyPose(pose) {
     return;
   }
 
-  if (
-    camMode === "STRETCH" &&
-    nose &&
-    lSh &&
-    rSh &&
-    nose.confidence > 0.3 &&
-    lSh.confidence > 0.25 &&
-    rSh.confidence > 0.25
-  ) {
-    const midX = (lSh.x + rSh.x) / 2;
-    const midY = (lSh.y + rSh.y) / 2;
-    const shW = Math.max(40, Math.abs(lSh.x - rSh.x));
-    // ① 고개를 옆으로 돌리기/밀기: 코가 어깨 가운데에서 얼마나 벗어났는지 (어깨너비 기준)
-    const tilt = (midX - nose.x) / shW;
+  if (camMode === "STRETCH" && nose && nose.confidence > 0.3) {
+    // 어깨가 둘 다 보이면 어깨 기준으로, 안 보이면(폰을 가까이 들어 어깨가 화면 밖) 얼굴만으로 판정
+    const shouldersOk = lSh?.confidence > 0.25 && rSh?.confidence > 0.25;
     // ② 고개를 어깨 쪽으로 기울이기: 두 눈(없으면 두 귀)을 이은 선의 기울기(도)
     const roll = getHeadRollDeg(pose);
-    // ③ 목을 세운 정도: 코가 어깨선보다 얼마나 위에 있는지 (어깨너비 기준)
-    const lift = (midY - nose.y) / shW;
+    let tilt = 0;
+    let lift = null;
+    if (shouldersOk) {
+      const midX = (lSh.x + rSh.x) / 2;
+      const midY = (lSh.y + rSh.y) / 2;
+      const shW = Math.max(40, Math.abs(lSh.x - rSh.x));
+      // ① 고개를 옆으로 돌리기/밀기: 코가 어깨 가운데에서 얼마나 벗어났는지 (어깨너비 기준)
+      tilt = (midX - nose.x) / shW;
+      // ③ 목을 세운 정도: 코가 어깨선보다 얼마나 위에 있는지 (어깨너비 기준)
+      lift = (midY - nose.y) / shW;
+    } else if (roll === null) {
+      document.getElementById("stretch-progress-text").innerText =
+        "얼굴이 잘 보이게 카메라를 정면으로 봐 주세요";
+      return;
+    }
+    // 얼굴만으로 정면인지: 코가 두 눈 가운데쯤에 있으면 정면
+    const eyeL = pose.keypoints.find((k) => k.name === "left_eye");
+    const eyeR = pose.keypoints.find((k) => k.name === "right_eye");
+    const eyeW = eyeL && eyeR ? Math.abs(eyeL.x - eyeR.x) : 0;
+    const faceFront = eyeW > 4 && Math.abs(nose.x - (eyeL.x + eyeR.x) / 2) < eyeW * 0.35;
+    const uprightOk = shouldersOk
+      ? Math.abs(tilt) < 0.18 && (roll === null || Math.abs(roll) < 10) && lift >= 0.42
+      : faceFront && Math.abs(roll) < 8;
 
     const leanLeft = tilt < -0.24 || roll > 14;
     const leanRight = tilt > 0.24 || roll < -14;
@@ -1059,7 +1115,7 @@ function checkBodyPose(pose) {
         document.getElementById("stretch-step-posture").classList.add("done");
         flashCamPassed(finishCurrentModule);
       }
-    } else if (Math.abs(tilt) < 0.18 && (roll === null || Math.abs(roll) < 10) && lift >= 0.42) {
+    } else if (uprightOk) {
       stretchState.postureAt = Date.now();
       infoEl.innerText = "3단계: 바른 자세 확인! 5초 후 통과";
     } else {
@@ -1727,38 +1783,60 @@ function writeVocabBackup(list, deleted) {
   } catch (e) {}
 }
 
+// 서버 값이 배열이 아니라 객체({})로 와도 목록으로 다룸 (예전 데이터 대비)
+function asList(x) {
+  if (Array.isArray(x)) return x;
+  if (x && typeof x === "object") return Object.values(x);
+  return [];
+}
+
+// 백업은 '덮어쓰기'가 아니라 '합치기': 서버가 초기화돼 기본 단어만 남아도 백업은 줄어들지 않음
+// (지운 단어만 목록에서 빠짐)
 function backupVocab() {
   if (!vocabRestored || !Array.isArray(shared?.vocab)) return;
   const b = readVocabBackup();
+  const onServer = new Set(shared.vocab.map((v) => vocabKey(v.word)));
   const deleted = [
-    ...new Set([...b.deleted, ...(shared.vocabDeleted || [])].map(vocabKey)),
-  ].filter((w) => !shared.vocab.some((v) => vocabKey(v.word) === w));
-  writeVocabBackup(JSON.parse(JSON.stringify(shared.vocab)), deleted);
+    ...new Set([...b.deleted, ...asList(shared.vocabDeleted)].map(vocabKey)),
+  ].filter((w) => w && !onServer.has(w));
+  const del = new Set(deleted);
+  const merged = JSON.parse(JSON.stringify(shared.vocab));
+  b.list.forEach((v) => {
+    const k = vocabKey(v?.word);
+    if (k && !onServer.has(k) && !del.has(k)) merged.push(v);
+  });
+  writeVocabBackup(merged, deleted);
 }
 
 function restoreVocabFromBackup() {
   if (!shared) return;
   if (!Array.isArray(shared.vocab)) shared.vocab = structuredClone(DEFAULT_VOCAB);
-  if (!Array.isArray(shared.vocabDeleted)) shared.vocabDeleted = [];
+  if (!Array.isArray(shared.vocabDeleted)) shared.vocabDeleted = asList(shared.vocabDeleted).slice();
 
   const b = readVocabBackup();
   const deleted = new Set([...b.deleted, ...shared.vocabDeleted].map(vocabKey));
   const have = new Set(shared.vocab.map((v) => vocabKey(v.word)));
 
+  let added = false;
   b.list.forEach((v) => {
     const k = vocabKey(v?.word);
     if (!k || !v.meaning || have.has(k) || deleted.has(k)) return;
     shared.vocab.push({ word: v.word, meaning: v.meaning, wrongCount: v.wrongCount || 0 });
     have.add(k);
+    added = true;
   });
 
+  const wasRestored = vocabRestored;
   vocabRestored = true;
   backupVocab();
-  renderVocabList();
+  if (!wasRestored || added) renderVocabList();
 }
 
-// 다른 사람이 추가한 단어도 이 기기에 계속 백업
-setInterval(backupVocab, 5000);
+// 5초마다: 서버에서 사라진 단어가 있으면 다시 채우고(앱을 켜 둔 채 서버가 초기화된 경우),
+// 다른 사람이 추가한 단어도 이 기기에 백업
+setInterval(() => {
+  if (vocabRestored) restoreVocabFromBackup();
+}, 5000);
 
 function getVocabList() {
   return shared?.vocab?.length > 0 ? shared.vocab : DEFAULT_VOCAB;
@@ -1951,6 +2029,37 @@ function calOldestMonthIndex() {
   const now = new Date();
   return calMonthIndex(now.getFullYear(), now.getMonth()) - (CAL_KEEP_MONTHS - 1);
 }
+
+// 공부 기록(캘린더)도 이 기기에 백업 → p5.party 데모 서버가 초기화돼도 다시 채움
+// 기록은 늘어나기만 하므로, 날짜 · 사람마다 서버와 백업 중 더 큰 값을 남김 (잃거나 두 번 더해지지 않음)
+const CAL_BACKUP_KEY = "fromo_cal_backup_v1";
+function syncCalendarBackup() {
+  if (!vocabRestored || !shared) return; // 서버 데이터를 다 받은 뒤에만
+  if (!shared.calendar || typeof shared.calendar !== "object") shared.calendar = {};
+  const cal = shared.calendar;
+  let b = {};
+  try { b = JSON.parse(localStorage.getItem(CAL_BACKUP_KEY)) || {}; } catch (e) {}
+  const oldest = calOldestMonthIndex();
+  const keep = (key) => {
+    const m = /^(\d{4})-(\d{2})-\d{2}$/.exec(key);
+    return m && calMonthIndex(+m[1], +m[2] - 1) >= oldest;
+  };
+  const out = {};
+  // 백업에만 있거나 백업이 더 큰 값 → 서버에 채움
+  Object.entries(b).forEach(([key, rec]) => {
+    if (!keep(key) || !Array.isArray(rec)) return;
+    if (!Array.isArray(cal[key])) cal[key] = [0, 0, 0];
+    MEMBERS.forEach((_, i) => {
+      if ((rec[i] || 0) > (cal[key][i] || 0)) cal[key][i] = rec[i];
+    });
+  });
+  // 서버 기록 전체를 백업 (최근 3개월 날짜 기록만)
+  Object.entries(cal).forEach(([key, rec]) => {
+    if (keep(key) && Array.isArray(rec)) out[key] = MEMBERS.map((_, i) => rec[i] || 0);
+  });
+  try { localStorage.setItem(CAL_BACKUP_KEY, JSON.stringify(out)); } catch (e) {}
+}
+setInterval(syncCalendarBackup, 5000);
 
 // 최근 3개월보다 오래된 기록은 삭제
 function pruneOldCalendar() {
