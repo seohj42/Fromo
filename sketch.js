@@ -206,7 +206,7 @@ let partnerId = null;
 let demoFriendId = null;
 let partnerWasPresent = false;
 
-let lastTriggerId = 0;
+let checkTrigSeen = new Map(); // 친구별로 마지막으로 본 불시검문 신호
 let lastMsgId = 0;
 let lastPinId = 0;
 
@@ -3255,8 +3255,8 @@ function startWork() {
   isPaused = false;
   switchScreen("screen-work");
   stopCam();
-  // 서버에 남아 있던 예전 불시검문 신호는 무시 (안 그러면 세션 시작하자마자 카메라가 켜짐)
-  lastTriggerId = shared?.liveCheckTrigger || 0;
+  // 친구들이 예전에 보낸 불시검문 신호는 무시 (안 그러면 세션 시작하자마자 카메라가 켜짐)
+  checkTrigSeen = new Map(roomGuests().map((g) => [g.memberId, g.checkTrigger?.id || 0]));
 
   renderStepBlocks("session-step-blocks", "WORK");
   renderStudyRoom();
@@ -3651,13 +3651,14 @@ function finishResume() {
   updateWorkBadges();
 }
 
-function startCheck(fromPartner = false) {
+function startCheck(fromPartner = false, force = false) {
   if (camMode !== "OFF" || isPaused) return;
   faceDetected = false;
 
-  if (partnerId !== null && !fromPartner && shared) {
-    lastTriggerId = Date.now();
-    shared.liveCheckTrigger = lastTriggerId;
+  // 라이브: 내 검문 신호를 내 칸(my)에 올림 → 같은 방 친구들도 같이 검문
+  // (데모 '집중 확인' 버튼은 force: 친구 쪽의 최소 간격 · 3번 제한을 무시하고 무조건 같이 켬)
+  if (partnerId !== null && !fromPartner && my) {
+    my.checkTrigger = { id: Date.now(), setRev, session: currentSession, force };
   }
 
   checkMissRecorded = false;
@@ -3714,7 +3715,8 @@ function recordCheckResult(passed) {
 }
 
 function triggerCheckNow() {
-  if (state === "WORK" && checksDone < 3 && !isPaused) startCheck(false);
+  // 데모 버튼: 횟수와 상관없이 바로 검문 (라이브면 같은 방 모두 같이)
+  if (state === "WORK" && !isPaused) startCheck(false, true);
 }
 
 // 얼굴이 확인되면(또는 패스 버튼) 검문을 끝냄
@@ -4597,7 +4599,7 @@ function getOnlineIds() {
 }
 
 // 앱 버전 (index.html 의 ?v= 와 같게). 폰에 예전 버전이 캐시돼 있으면 설정 · 메모가 서로 안 맞으므로 알려 줌
-const APP_VER = "20261207-02";
+const APP_VER = "20261207-04";
 const verWarned = new Set();
 function checkMateVersions() {
   const ids = state === "SETUP" ? getSetupGroupIds() : isCollabState() || IN_SET_STATES.includes(state) ? getLiveMateIds() : [];
@@ -4723,6 +4725,7 @@ function syncRoomState() {
     if (state === "BREAK") renderBreakRoom();
   }
   checkMateVersions();
+  syncLiveSpeed();
   if (isCollabState()) syncSetupCollab();
   if (isPaused && partnerId !== null) checkLiveResume();
   followPartnerIfAhead();
@@ -4804,14 +4807,16 @@ function syncRoomState() {
       }
     });
 
-    if (
-      partnerId !== null &&
-      shared?.liveCheckTrigger &&
-      shared.liveCheckTrigger !== lastTriggerId
-    ) {
-      lastTriggerId = shared.liveCheckTrigger;
-      if (camMode === "OFF" && !isPaused && checksDone < 3 && checkGapOk())
-        startCheck(true);
+    // 같은 방 친구가 검문을 시작하면 나도 같이 (데모 버튼이면 간격 · 횟수 제한 없이)
+    if (partnerId !== null) {
+      getLiveMateIds().forEach((id) => {
+        const t = guestOf(id)?.checkTrigger;
+        if (!t || !t.id || checkTrigSeen.get(id) === t.id) return;
+        checkTrigSeen.set(id, t.id);
+        if (t.setRev !== setRev || t.session !== currentSession) return;
+        if (camMode === "OFF" && !isPaused && (t.force || (checksDone < 3 && checkGapOk())))
+          startCheck(true);
+      });
     }
   }
 }
@@ -4977,10 +4982,38 @@ function fmtHMS(totalSec) {
 }
 
 function toggleSpeed() {
-  timeSpeed = timeSpeed === 1 ? 60 : 1;
+  setSpeed(timeSpeed === 1 ? 60 : 1);
+  // 라이브: 같은 방 친구들도 같은 배속으로
+  if (my) my.speedSet = { id: Date.now(), speed: timeSpeed };
+}
+
+function setSpeed(v) {
+  timeSpeed = v;
   const btn = document.getElementById("btn-speed");
-  btn.classList.toggle("active", timeSpeed === 60);
-  btn.innerText = timeSpeed === 60 ? "1배속" : "60배속";
+  if (btn) {
+    btn.classList.toggle("active", timeSpeed === 60);
+    btn.innerText = timeSpeed === 60 ? "1배속" : "60배속";
+  }
+}
+
+// 친구가 배속을 바꾸면 따라감 (처음 보는 신호는 10분 안에 60배속으로 바꾼 것만 따름)
+const speedSeen = new Map();
+function syncLiveSpeed() {
+  if (partnerId === null) return;
+  const ids = state === "SETUP" ? getSetupGroupIds() : getLiveMateIds();
+  ids.forEach((id) => {
+    const sp = guestOf(id)?.speedSet;
+    if (!sp || !sp.id) {
+      // 아직 배속을 바꾼 적 없는 친구: 다음에 바꾸면 바로 따라가도록 '본 적 있음'으로 표시
+      if (!speedSeen.has(id)) speedSeen.set(id, 0);
+      return;
+    }
+    const prev = speedSeen.get(id);
+    if (prev === sp.id) return;
+    speedSeen.set(id, sp.id);
+    if (prev === undefined && !(sp.speed === 60 && Math.abs(Date.now() - sp.id) < 10 * 60 * 1000)) return;
+    if (sp.speed !== timeSpeed) setSpeed(sp.speed);
+  });
 }
 
 function skipTimer() {
