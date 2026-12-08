@@ -5011,7 +5011,7 @@ function skipTimer() {
     lastWallTime = Date.now() - 1000;
     tickTimers();
   } else if (state === "RETURN") {
-    // 관문 건너뛰기 (라이브 테스트를 혼자 할 때 친구를 기다리지 않고 넘어감)
+    // 스킵 (데모)
     gatePassed = true;
     if (my) my.brainGymPassed = true;
     document.getElementById("live-gate-wait-banner").style.display = "none";
