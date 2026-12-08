@@ -4145,8 +4145,6 @@ function openLobby() {
 
   collabSince = Date.now();
   lobbyOpenedAt = Date.now();
-  lobbyPartnerSig = "";
-  lobbyPartnerMovedAt = Date.now();
   renderLobbyTokens();
 
   document.getElementById("lobby-free-break-timer").innerText =
@@ -4201,9 +4199,7 @@ function renderLobbyTokens() {
 // 나는 위쪽 줄, 친구는 아래쪽 줄에 놓여서 같은 칸에 있어도 사진 · 이름이 겹치지 않음
 const LOBBY_MY_Y = 34;
 const LOBBY_PARTNER_Y = 72;
-let lobbyPartnerSig = "";
 let lobbyOpenedAt = 0;
-let lobbyPartnerMovedAt = 0;
 
 function setLobbyChoice(choice) {
   lobbyChoice = choice;
@@ -4417,22 +4413,12 @@ function syncLobby() {
   const allContinue =
     choices.length > 0 && choices.every((x) => x.c === "CONTINUE");
 
-  // 친구들이 10초 동안 움직이지 않으면 '나가기' 활성화
-  const sig = choices
-    .map(
-      ({ c, guest }) =>
-        `${c}|${guest?.lobbyX ?? ""}|${guest?.inLiveLobby ? 1 : 0}`,
-    )
-    .join("/");
-  if (sig !== lobbyPartnerSig) {
-    lobbyPartnerSig = sig;
-    lobbyPartnerMovedAt = Date.now();
-  }
+  // 대기방에 들어오고 10초가 지나면 '나가기' 활성화 (친구가 멈춤 · 계속을 바꿔도 다시 세지 않음)
   const exitBtn = document.getElementById("btn-lobby-exit");
   if (exitBtn) {
     const wait = Math.max(
       0,
-      10 - Math.floor((Date.now() - lobbyPartnerMovedAt) / 1000),
+      10 - Math.floor((Date.now() - lobbyOpenedAt) / 1000),
     );
     exitBtn.disabled = wait > 0;
     exitBtn.innerText = wait > 0 ? `나가기 (${wait})` : "나가기";
@@ -4570,7 +4556,7 @@ function getOnlineIds() {
 }
 
 // 앱 버전 (index.html 의 ?v= 와 같게). 폰에 예전 버전이 캐시돼 있으면 설정 · 메모가 서로 안 맞으므로 알려 줌
-const APP_VER = "20261208-02";
+const APP_VER = "20261208-03";
 const verWarned = new Set();
 function checkMateVersions() {
   const ids = state === "SETUP" ? getSetupGroupIds() : isCollabState() || IN_SET_STATES.includes(state) ? getLiveMateIds() : [];
