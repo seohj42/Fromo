@@ -203,7 +203,6 @@ let guests = [];
 
 let myId = 0;
 let partnerId = null;
-let demoFriendId = null;
 let partnerWasPresent = false;
 
 let checkTrigSeen = new Map(); // 친구별로 마지막으로 본 불시검문 신호
@@ -1468,7 +1467,7 @@ function finishCurrentModule() {
 function completeRoutine() {
   stopCam();
   // 라이브: 모두 루틴을 마칠 때까지 기다렸다가 다 같이 두뇌체조로
-  if (partnerId !== null && demoFriendId !== partnerId) {
+  if (partnerId !== null) {
     gatePhase = "ROUTINE_WAIT";
     document
       .querySelectorAll(".gate-module")
@@ -1507,7 +1506,7 @@ function showGateWait() {
 function gateWaitText() {
   const routine = gatePhase === "ROUTINE" || gatePhase === "ROUTINE_WAIT";
   const pending =
-    demoFriendId === partnerId
+    partnerId === null
       ? []
       : getLiveGuests()
           .filter((g) =>
@@ -1586,7 +1585,7 @@ function launchActivityModule(type, phase) {
   }
 }
 
-// 데모 기능(아래 데모 버튼들 · 라이브 시뮬레이션) 숨김/보임
+// 데모 기능(아래 데모 버튼들) 숨김/보임
 // 화면에 버튼 없이: FROMO 로고 1초 꾹 누르기 · 홈 로고 빠르게 5번 탭 · 키보드 Shift+D
 const DEMO_UI_KEY = "fromo_demo_ui_v1";
 function setDemoUi(on) {
@@ -1594,8 +1593,6 @@ function setDemoUi(on) {
   try {
     localStorage.setItem(DEMO_UI_KEY, on ? "1" : "0");
   } catch (e) {}
-  // 숨길 때 켜져 있던 라이브 시뮬레이션은 끔
-  if (!on && demoFriendId !== null) toggleDemoFriend();
 }
 function toggleDemoUi() {
   const on = document.documentElement.classList.contains("demo-off");
@@ -1843,10 +1840,9 @@ function getLiveMateIds() {
   // 짝 친구는 실제로 같은 화면 흐름(설정 · 집중 · 휴식 · 관문 · 대기방)에 들어와 있을 때만 함께하는 사람으로 봄
   const pg = guestOf(partnerId);
   if (
-    demoFriendId === partnerId ||
-    (pg &&
-      ["SETUP", ...IN_SET_STATES].includes(pg.activeState) &&
-      isGuestAlive(pg))
+    pg &&
+    ["SETUP", ...IN_SET_STATES].includes(pg.activeState) &&
+    isGuestAlive(pg)
   )
     ids.add(partnerId);
   ids.delete(myId);
@@ -1858,9 +1854,8 @@ function syncGateStatus() {
   if (!partner) return;
 
   const others = getLiveGuests();
-  const demo = demoFriendId === partnerId;
   // 실제로 같은 세트에 들어와 있는 사람만 셈 (온라인이지만 안 들어온 친구는 기다리지 않음)
-  const total = 1 + (demo ? 1 : others.length);
+  const total = 1 + others.length;
   const countEl = document.getElementById("gate-pass-count");
   // 기다리는 중 문구도 지금 남은 사람으로 갱신
   const waitBanner = document.getElementById("live-gate-wait-banner");
@@ -1873,13 +1868,9 @@ function syncGateStatus() {
   if (gatePhase === "ROUTINE" || gatePhase === "ROUTINE_WAIT") {
     const done =
       (gatePhase === "ROUTINE_WAIT" ? 1 : 0) +
-      (demo
-        ? gatePhase === "ROUTINE_WAIT"
-          ? 1
-          : 0
-        : others.filter((g) =>
-            ["ROUTINE_WAIT", "BRAIN_GYM", "PASSED"].includes(g.gatePhase),
-          ).length);
+      others.filter((g) =>
+        ["ROUTINE_WAIT", "BRAIN_GYM", "PASSED"].includes(g.gatePhase),
+      ).length;
     if (countEl) {
       countEl.hidden = false;
       countEl.innerText = `루틴 ${Math.min(done, total)}/${total}`;
@@ -1892,11 +1883,7 @@ function syncGateStatus() {
   // 2) 두뇌체조 단계: 모두 통과하면 다음 세션
   const passed =
     (gatePassed ? 1 : 0) +
-    (demo
-      ? gatePassed
-        ? 1
-        : 0
-      : others.filter((g) => g.brainGymPassed).length);
+    others.filter((g) => g.brainGymPassed).length;
   if (countEl) {
     countEl.hidden = false;
     countEl.innerText = `두뇌체조 ${Math.min(passed, total)}/${total}`;
@@ -3226,7 +3213,7 @@ let setRev = 0; // 세트 번호 (라이브 따라가기용, 시계 대신 번�
 
 function startSet(opts = {}) {
   // 같이 타이머 설정 화면에 있던 친구가 아니면 혼자 공부로 시작 (온라인이기만 한 친구는 라이브로 묶지 않음)
-  if (partnerId !== null && demoFriendId !== partnerId && !opts.keepPartner) {
+  if (partnerId !== null && !opts.keepPartner) {
     const pg = partnerGuest();
     if (!pg || !["SETUP", ...IN_SET_STATES].includes(pg.activeState))
       partnerId = null;
@@ -3594,7 +3581,6 @@ function checkLiveResume() {
   const mates = getLiveMateIds();
   // 친구가 준비됐거나, 이미 재개했으면(내가 마지막으로 누른 경우) 준비된 것으로 봄
   const isReady = (id) => {
-    if (id === demoFriendId) return true;
     const g = guestOf(id);
     if (!g || !isGuestAlive(g)) return true; // 나간 사람 · 응답 없는 사람은 기다리지 않음
     return (
@@ -3611,7 +3597,7 @@ function checkLiveResume() {
       ? readyMates
       : mates.filter((id) => {
           const g = guestOf(id);
-          return id !== demoFriendId && g?.resumeReadyId === activePauseId;
+          return g?.resumeReadyId === activePauseId;
         }).length);
   updateResumeButton(Math.min(total, count), total);
   if (resumeReady && readyMates === mates.length) finishResume();
@@ -4301,7 +4287,7 @@ function stageOf(st, session) {
 
 let followLock = 0;
 function followPartnerIfAhead() {
-  if (partnerId === null || demoFriendId === partnerId) return;
+  if (partnerId === null) return;
   if (Date.now() < followLock) return;
   // 함께하는 사람 중 가장 앞서 있는 사람을 기준으로
   const candidates = roomGuests().filter(
@@ -4420,8 +4406,6 @@ function syncLobby() {
     const guest = guestOf(id);
     let c = "STOP";
     if (guest?.inLiveLobby) c = guest.lobbyChoice || "STOP";
-    else if (demoFriendId === id)
-      c = Date.now() - lobbyOpenedAt > 3000 ? "CONTINUE" : "STOP";
     const offset = (i - (ids.length - 1) / 2) * 22;
     const el = document.getElementById(`lobby-token-${id}`);
     if (el) {
@@ -4478,25 +4462,6 @@ function openComplete() {
     pauseLogs.length > 0
       ? `-${FREE_BREAK_SEC - freeBreakLeft}초 · ${pauseLogs.map((l) => `세션${l.session}: "${l.reason}" (-${l.seconds}초)`).join(" / ")}`
       : "일시정지 0회";
-}
-
-function toggleDemoFriend() {
-  const btn = document.getElementById("btn-demo-live");
-  if (demoFriendId === null) {
-    const other = MEMBERS.find((m) => m.id !== myId);
-    demoFriendId = other.id;
-    if (shared?.lastSeen) shared.lastSeen[demoFriendId] = fmtNow();
-    const code = other.name.charCodeAt(other.name.length - 1) - 0xac00;
-    const and = code >= 0 && code <= 11171 && code % 28 !== 0 ? "과" : "와";
-    btn.innerText = `${other.name}${and} 라이브 중`;
-  } else {
-    demoFriendId = null;
-    btn.innerText = "라이브 시뮬레이션";
-  }
-  // 토글 표시와 실제 상태를 맞춤
-  const sw = document.getElementById("demo-live-input");
-  if (sw) sw.checked = demoFriendId !== null;
-  syncRoomState();
 }
 
 // 라이브 중 친구가 나감: 셋이면 남은 둘이 계속, 둘이면 혼자 공부로 전환 (공부는 끊지 않음)
@@ -4601,12 +4566,11 @@ function getOnlineIds() {
       if (typeof g.memberId === "number" && isGuestAlive(g))
         set.add(g.memberId);
     });
-  if (demoFriendId !== null) set.add(demoFriendId);
   return set;
 }
 
 // 앱 버전 (index.html 의 ?v= 와 같게). 폰에 예전 버전이 캐시돼 있으면 설정 · 메모가 서로 안 맞으므로 알려 줌
-const APP_VER = "20261207-06";
+const APP_VER = "20261208-01";
 const verWarned = new Set();
 function checkMateVersions() {
   const ids = state === "SETUP" ? getSetupGroupIds() : isCollabState() || IN_SET_STATES.includes(state) ? getLiveMateIds() : [];
@@ -4713,7 +4677,6 @@ function syncRoomState() {
     ["WORK", "BREAK", "RETURN", "LIVE_LOBBY"].includes(state)
   ) {
     const connected =
-      demoFriendId === partnerId ||
       (Array.isArray(guests) &&
         guests.some(
           (g) =>
@@ -4791,11 +4754,6 @@ function syncRoomState() {
             guest.lastResumedPauseId !== guest.pauseId
           )
             syncPartnerPause(m.name, guest.pauseId, guest.pauseReason, m.id);
-        } else if (demoFriendId === m.id) {
-          fillEl.style.width = gaugeWidth(myPct);
-          bubbleEl.innerText = isPaused
-            ? `${subj} 일시정지 중...`
-            : `${subj} 공부하는 중...`;
         } else {
           fillEl.style.width = gaugeWidth(0);
           bubbleEl.innerText = `${subj} 준비하는 중...`;

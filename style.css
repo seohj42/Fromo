@@ -723,13 +723,6 @@ body {
   font-size: 15px;
 }
 
-.start-sub-links {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-}
-
 .btn-main {
   background: var(--accent-red);
   color: #ffffff;
@@ -3614,20 +3607,6 @@ html.is-login #screen-account-select .account-frame {
   outline: none;
 }
 
-/* 홈: 라이브 시뮬레이션 토글 */
-.demo-live-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  cursor: pointer;
-}
-
-.demo-live-text {
-  font-size: 14px;
-  font-weight: 500;
-  color: #646462;
-}
-
 /* 토스트 알림 */
 .app-toast {
   position: fixed;
@@ -4012,8 +3991,7 @@ body {
 }
 
 /* 데모 기능 숨김 (로고 5번 탭 / Shift+D 로 전환) */
-html.demo-off .demo-dock,
-html.demo-off .demo-live-toggle {
+html.demo-off .demo-dock {
   display: none !important;
 }
 .brand-logo,
