@@ -2902,6 +2902,11 @@ body:has(#screen-setup.active) .brand-logo {
     max-width: 720px;
   }
 
+  /* 다른 계정으로 접속: 프로필 사진 · 닉네임과 같은 720px 단의 가운데에 */
+  #screen-profile .phone-scroll > .profile-switch-account {
+    align-self: flex-start;
+  }
+
   /* 세션 추가(+) 버튼: 카드들과 같은 720px 단의 가운데에 */
   #screen-setup .phone-scroll > .btn-add-session {
     align-self: flex-start;
